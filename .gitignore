@@ -1,6 +1,7 @@
 *.zip
 *.xpi
 amo-assets/
+release/
 exports/
 __pycache__/
 .DS_Store

@@ -10,6 +10,7 @@
     btnHidden: 'ai_ce_btn_hidden',
     kofiDismissed: 'ai_ce_kofi_dismissed',
     yamlFrontmatter: 'ai_ce_yaml_fm',
+    includeThinking: 'ai_ce_include_thinking',
   };
 
   // In Firefox content scripts, content.fetch runs with the page's origin and cookies
@@ -156,7 +157,7 @@
     return m ? m[1] : null;
   }
 
-  function parseChatGptMapping(data) {
+  function parseChatGptMapping(data, withThinking = false) {
     const mapping = data && data.mapping;
     if (!mapping || typeof mapping !== 'object') return [];
 
@@ -182,8 +183,22 @@
       if (msg.metadata && msg.metadata.is_visually_hidden_from_conversation) continue;
 
       const content = msg.content || {};
+      const ctype = content.content_type || '';
       let text = '';
-      if (Array.isArray(content.parts)) {
+
+      if (ctype === 'thoughts' && Array.isArray(content.thoughts)) {
+        if (!withThinking) continue;
+        const thoughtTxt = content.thoughts
+          .map((th) => [th.summary, th.content].filter(Boolean).join('\n'))
+          .filter(Boolean)
+          .join('\n\n')
+          .trim();
+        if (!thoughtTxt) continue;
+        text = `<details><summary>Thinking</summary>\n\n${thoughtTxt}\n\n</details>`;
+      } else if (ctype === 'reasoning_recap') {
+        if (!withThinking || !content.content) continue;
+        text = `<details><summary>Thinking</summary>\n\n${String(content.content).trim()}\n\n</details>`;
+      } else if (Array.isArray(content.parts)) {
         text = content.parts
           .map((p) => {
             if (typeof p === 'string') return p;
@@ -198,7 +213,7 @@
       }
       if (!text) continue;
 
-      // Merge consecutive assistant messages if tool calls split a single reply
+      // Merge consecutive assistant messages if tool calls or thoughts split a single reply
       if (messages.length && messages[messages.length - 1].role === 'assistant' && role === 'assistant') {
         messages[messages.length - 1].markdown += '\n\n' + text;
         messages[messages.length - 1].plain += '\n\n' + text;
@@ -209,7 +224,7 @@
     return messages;
   }
 
-  async function fetchChatGptConversation(convId) {
+  async function fetchChatGptConversation(convId, withThinking = false) {
     const token = await getChatGptToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const res = await pageFetch(`${location.origin}/backend-api/conversation/${encodeURIComponent(convId)}`, {
@@ -218,7 +233,7 @@
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const messages = parseChatGptMapping(data);
+    const messages = parseChatGptMapping(data, withThinking);
     return {
       id: convId,
       title: (data && data.title) || 'ChatGPT Conversation',
@@ -249,24 +264,63 @@
             id: it.id,
             title: it.title || 'Untitled Chat',
             updated: formatShortDate(it.update_time || it.create_time),
+            project: it.gizmo_id ? `Project (${String(it.gizmo_id).slice(-6)})` : 'General',
             url: `${location.origin}/c/${it.id}`,
           });
         }
       }
     } catch (_) {}
 
-    // 2. Also include any visible sidebar / Project chat links so Project chats show up too!
+    // 2. ChatGPT Projects (snorlax gizmos) — loads conversations inside project folders!
     if (offset === 0) {
+      try {
+        const pres = await pageFetch(
+          `${location.origin}/backend-api/gizmos/snorlax/sidebar?conversations_per_gizmo=50&owned_only=true`,
+          { credentials: 'include', headers }
+        );
+        if (pres.ok) {
+          const pdata = await pres.json();
+          const pitems = (pdata && pdata.items) || [];
+          for (const entry of pitems) {
+            const gName =
+              (entry && entry.gizmo && entry.gizmo.gizmo && entry.gizmo.gizmo.display && entry.gizmo.gizmo.display.name) ||
+              (entry && entry.gizmo && entry.gizmo.display && entry.gizmo.display.name) ||
+              'Project';
+            const convs = (entry && entry.conversations && entry.conversations.items) || [];
+            for (const c of convs) {
+              if (!c || !c.id) continue;
+              if (seen.has(c.id)) {
+                const ex = items.find((x) => x.id === c.id);
+                if (ex) ex.project = gName;
+                continue;
+              }
+              seen.add(c.id);
+              items.push({
+                id: c.id,
+                title: c.title || 'Untitled Project Chat',
+                updated: formatShortDate(c.update_time || c.create_time),
+                project: gName,
+                url: `${location.origin}/c/${c.id}`,
+              });
+            }
+          }
+        }
+      } catch (_) {}
+
+      // 3. Visible sidebar / current Project chat links as extra safety net
       document.querySelectorAll('nav a[href*="/c/"], aside a[href*="/c/"]').forEach((a) => {
         const href = a.getAttribute('href') || '';
         const m = href.match(/\/c\/([a-zA-Z0-9-]{8,})/);
         if (!m || seen.has(m[1])) return;
         seen.add(m[1]);
         const title = (a.textContent || '').trim() || 'Project Chat';
+        const projMatch = href.match(/\/g\/g-p-[a-f0-9]+-([^/]+)\/c\//i);
+        const projName = projMatch ? decodeURIComponent(projMatch[1]).replace(/-/g, ' ') : 'Sidebar';
         items.unshift({
           id: m[1],
           title,
           updated: 'Sidebar',
+          project: projName,
           url: href.startsWith('http') ? href : `${location.origin}${href}`,
         });
       });
@@ -294,7 +348,7 @@
     return m ? m[1] : null;
   }
 
-  async function fetchClaudeConversation(convId) {
+  async function fetchClaudeConversation(convId, withThinking = false) {
     const orgId = await getClaudeOrgId();
     if (!orgId) return null;
     const res = await pageFetch(
@@ -309,18 +363,32 @@
     for (const m of rawMsgs) {
       if (!m) continue;
       const role = m.sender === 'human' ? 'user' : 'assistant';
-      let text = '';
+      const mdParts = [];
+      const plainParts = [];
       if (Array.isArray(m.content)) {
-        text = m.content
-          .filter((b) => b && b.type === 'text' && b.text)
-          .map((b) => b.text.trim())
-          .join('\n\n');
+        for (const b of m.content) {
+          if (!b) continue;
+          if (b.type === 'thinking' && withThinking && b.thinking) {
+            const th = String(b.thinking).trim();
+            if (th) {
+              mdParts.push(`<details><summary>Thinking</summary>\n\n${th}\n\n</details>`);
+              plainParts.push(`[THINKING]\n${th}\n[/THINKING]`);
+            }
+          } else if (b.type === 'text' && b.text) {
+            const tx = String(b.text).trim();
+            if (tx) {
+              mdParts.push(tx);
+              plainParts.push(tx);
+            }
+          }
+        }
       }
-      if (!text && typeof m.text === 'string') {
-        text = m.text.trim();
+      if (!mdParts.length && typeof m.text === 'string' && m.text.trim()) {
+        mdParts.push(m.text.trim());
+        plainParts.push(m.text.trim());
       }
-      if (!text) continue;
-      messages.push({ role, markdown: text, plain: text });
+      if (!mdParts.length) continue;
+      messages.push({ role, markdown: mdParts.join('\n\n'), plain: plainParts.join('\n\n') });
     }
 
     return {
@@ -334,6 +402,22 @@
   async function listClaudeConversations() {
     const orgId = await getClaudeOrgId();
     if (!orgId) return [];
+    const projectMap = new Map();
+    try {
+      const pres = await pageFetch(
+        `https://claude.ai/api/organizations/${encodeURIComponent(orgId)}/projects`,
+        { credentials: 'include' }
+      );
+      if (pres.ok) {
+        const projs = await pres.json();
+        if (Array.isArray(projs)) {
+          for (const p of projs) {
+            if (p && p.uuid && p.name) projectMap.set(p.uuid, p.name);
+          }
+        }
+      }
+    } catch (_) {}
+
     try {
       const res = await pageFetch(
         `https://claude.ai/api/organizations/${encodeURIComponent(orgId)}/chat_conversations`,
@@ -348,6 +432,7 @@
           id: c.uuid,
           title: c.name || 'Untitled Claude Chat',
           updated: formatShortDate(c.updated_at || c.created_at),
+          project: (c.project && c.project.name) || (c.project_uuid && projectMap.get(c.project_uuid)) || 'General',
           url: `https://claude.ai/chat/${c.uuid}`,
         }));
     } catch (_) {
@@ -657,7 +742,7 @@
     if (platform.id === 'chatgpt') {
       const cid = getChatGptCurrentId();
       if (cid) {
-        try { res = await fetchChatGptConversation(cid); } catch (_) {}
+        try { res = await fetchChatGptConversation(cid, includeThinking); } catch (_) {}
       }
       if (!res || !res.messages || res.messages.length === 0) {
         res = extractChatGptDom();
@@ -665,7 +750,7 @@
     } else if (platform.id === 'claude') {
       const cid = getClaudeCurrentId();
       if (cid) {
-        try { res = await fetchClaudeConversation(cid); } catch (_) {}
+        try { res = await fetchClaudeConversation(cid, includeThinking); } catch (_) {}
       }
       if (!res || !res.messages || res.messages.length === 0) {
         res = extractClaudeDom();
@@ -931,17 +1016,45 @@
     }
     .ai-ce-tabs {
       display: inline-flex;
-      background: #eef1f7;
+      background: #e8ecf6;
       padding: 3px;
-      border-radius: 9px;
-      gap: 2px;
+      border-radius: 10px;
+      gap: 4px;
       flex-shrink: 0;
     }
     .ai-ce-tab {
-      appearance: none; border: none; background: transparent; color: #475569;
-      font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 7px; cursor: pointer; font-family: inherit;
+      appearance: none; border: 1px solid transparent; background: transparent; color: #334155;
+      font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 7px; cursor: pointer; font-family: inherit;
+      transition: background 0.12s ease, color 0.12s ease;
     }
-    .ai-ce-tab.active { background: #ffffff; color: #111827; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .ai-ce-tab:hover:not(.active) { background: rgba(79, 70, 229, 0.1); color: #3730a3; }
+    .ai-ce-tab.ai-ce-tab-batch:not(.active) {
+      background: #eef2ff;
+      border-color: #c7d2fe;
+      color: #4338ca;
+    }
+    .ai-ce-tab.active {
+      background: #4f46e5;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+    }
+    .ai-ce-select {
+      padding: 5px 8px; border: 1px solid #cfd6e1; border-radius: 7px; font-size: 11.5px;
+      font-weight: 600; background: #fff; color: #181c24; font-family: inherit; max-width: 155px;
+    }
+    .ai-ce-num-wrap {
+      display: inline-flex; align-items: center; gap: 4px; background: #fff;
+      border: 1px solid #cfd6e1; border-radius: 7px; padding: 2px 4px 2px 7px; font-size: 11.5px; color: #475569; font-weight: 600;
+    }
+    .ai-ce-num-input {
+      width: 44px; border: none; outline: none; font-size: 12px; font-weight: 700;
+      color: #111827; background: transparent; text-align: center; font-family: inherit;
+    }
+    .ai-ce-proj-tag {
+      font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
+      background: #eef2ff; color: #4338ca; flex-shrink: 0; max-width: 140px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .ai-ce-close {
       appearance: none; border: 1px solid #e2e5ec; background: #fff; color: #495163;
       width: 28px; height: 28px; border-radius: 7px; font-size: 15px; cursor: pointer; flex-shrink: 0;
@@ -1074,6 +1187,7 @@
   let includeUser = true;
   let includeAssistant = true;
   let withFrontmatter = readPref(STORAGE_KEYS.yamlFrontmatter, false);
+  let includeThinking = readPref(STORAGE_KEYS.includeThinking, false);
   let btnHidden = readPref(STORAGE_KEYS.btnHidden, false);
   let kofiDismissed = readPref(STORAGE_KEYS.kofiDismissed, false);
 
@@ -1081,6 +1195,8 @@
   let allChats = [];
   let selectedChatIds = new Set();
   let batchSearch = '';
+  let selectedProject = 'ALL';
+  let latestCount = 20;
   let isLoadingChats = false;
   let isBatchExporting = false;
   let batchStopRequested = false;
@@ -1235,6 +1351,12 @@
 
     const userChk = mkCheck('User', includeUser, (v) => { includeUser = v; renderCurrentMessages(); });
     const asstChk = mkCheck('AI', includeAssistant, (v) => { includeAssistant = v; renderCurrentMessages(); });
+    const thinkChk = mkCheck('Thinking', includeThinking, (v) => {
+      includeThinking = v;
+      writePref(STORAGE_KEYS.includeThinking, v);
+      loadCurrentChat();
+    });
+    thinkChk.title = 'Include Claude / ChatGPT thinking & reasoning blocks (fetched directly from session API — no need to expand them on page)';
     const fmChk = mkCheck('YAML', withFrontmatter, (v) => { withFrontmatter = v; writePref(STORAGE_KEYS.yamlFrontmatter, v); });
 
     const btnGroup = el('div', 'ai-ce-btn-group');
@@ -1282,7 +1404,7 @@
 
     btnGroup.onmouseleave = () => defaultHelpText();
     btnGroup.append(copyMd, dlMd, dlTxt, dlJson, dlHtml, refreshBtn);
-    controlsBar.append(search, userChk, asstChk, fmChk, btnGroup);
+    controlsBar.append(search, userChk, asstChk, thinkChk, fmChk, btnGroup);
 
     renderCurrentMessages();
   }
@@ -1385,14 +1507,37 @@
       batchStatus = `Could not load ${platform.name} conversation list.`;
     } finally {
       isLoadingChats = false;
-      renderAllChatsList();
+      renderAllTab();
     }
   }
 
   function getFilteredChats() {
     const q = normalizeSearch(batchSearch.trim());
-    if (!q) return allChats;
-    return allChats.filter((c) => normalizeSearch(c.title).includes(q));
+    return allChats.filter((c) => {
+      if (selectedProject !== 'ALL' && (c.project || 'General') !== selectedProject) return false;
+      if (q && !(normalizeSearch(c.title).includes(q) || normalizeSearch(c.project || '').includes(q))) return false;
+      return true;
+    });
+  }
+
+  async function selectLatestN(n) {
+    const platform = detectPlatform();
+    const target = Math.max(1, parseInt(n, 10) || 20);
+    // On ChatGPT, auto-load more pages if user requested more chats than loaded so far
+    if (platform.id === 'chatgpt' && selectedProject === 'ALL' && !batchSearch.trim()) {
+      let guard = 0;
+      while (allChats.length < target && guard < 6) {
+        const before = allChats.length;
+        await loadAllChatsList(true);
+        if (allChats.length === before) break;
+        guard++;
+      }
+    }
+    selectedChatIds.clear();
+    const matching = getFilteredChats().filter((c) => !c.sidebarOnly);
+    matching.slice(0, target).forEach((c) => selectedChatIds.add(c.id));
+    batchStatus = `Selected the ${Math.min(target, matching.length)} most recent matching chats.`;
+    renderAllTab();
   }
 
   async function runBatchExport(fmt) {
@@ -1413,10 +1558,10 @@
         defaultHelpText();
         try {
           const conv = platform.id === 'chatgpt'
-            ? await fetchChatGptConversation(item.id)
-            : await fetchClaudeConversation(item.id);
+            ? await fetchChatGptConversation(item.id, includeThinking)
+            : await fetchClaudeConversation(item.id, includeThinking);
           if (conv && conv.messages && conv.messages.length > 0) {
-            exported.push({ ...conv, platform: platform.name, exportedAt: new Date().toISOString() });
+            exported.push({ ...conv, project: item.project || 'General', platform: platform.name, exportedAt: new Date().toISOString() });
           }
         } catch (_) {}
         if (i + 1 < chosen.length) await sleep(420);
@@ -1476,11 +1621,44 @@
     const search = el('input', 'ai-ce-search');
     search.type = 'search';
     search.value = batchSearch;
-    search.placeholder = `Search all ${platform.name} conversations...`;
+    search.placeholder = `Search ${platform.name} chats or projects...`;
     search.oninput = () => {
       batchSearch = search.value;
       renderAllChatsList();
     };
+
+    // Project folder filter dropdown
+    const projects = Array.from(new Set(allChats.map((c) => c.project || 'General'))).sort();
+    let projSelect = null;
+    if (projects.length > 1) {
+      projSelect = el('select', 'ai-ce-select');
+      projSelect.title = 'Filter chats by Project folder';
+      const optAll = el('option', '', `All Projects (${allChats.length})`);
+      optAll.value = 'ALL';
+      projSelect.appendChild(optAll);
+      for (const p of projects) {
+        const cnt = allChats.filter((c) => (c.project || 'General') === p).length;
+        const opt = el('option', '', `${p} (${cnt})`);
+        opt.value = p;
+        if (p === selectedProject) opt.selected = true;
+        projSelect.appendChild(opt);
+      }
+      projSelect.onchange = () => {
+        selectedProject = projSelect.value;
+        renderAllChatsList();
+      };
+    }
+
+    const thinkLbl = el('label', 'ai-ce-check');
+    const thinkCb = document.createElement('input');
+    thinkCb.type = 'checkbox';
+    thinkCb.checked = includeThinking;
+    thinkCb.onchange = () => {
+      includeThinking = thinkCb.checked;
+      writePref(STORAGE_KEYS.includeThinking, includeThinking);
+    };
+    thinkLbl.title = 'Include Claude / ChatGPT thinking blocks in batch export';
+    thinkLbl.append(thinkCb, document.createTextNode('Thinking'));
 
     const btnGroup = el('div', 'ai-ce-btn-group');
     const makeBtn = (label, cls, helpTitle, helpBody, onClick, disabled = false) => {
@@ -1494,7 +1672,24 @@
       return b;
     };
 
-    const selAllBtn = makeBtn('Select All', '', 'Select Filtered', 'Checks all conversations currently shown in the list.', () => {
+    // Latest N custom selector
+    const latestWrap = el('label', 'ai-ce-num-wrap');
+    latestWrap.title = 'Type how many latest chats to select (e.g. 10, 25, 50) and click Latest';
+    latestWrap.appendChild(document.createTextNode('Latest:'));
+    const latestInput = el('input', 'ai-ce-num-input');
+    latestInput.type = 'number';
+    latestInput.min = '1';
+    latestInput.max = '500';
+    latestInput.value = String(latestCount);
+    latestInput.oninput = () => {
+      const v = parseInt(latestInput.value, 10);
+      if (Number.isFinite(v) && v > 0) latestCount = v;
+    };
+    latestWrap.appendChild(latestInput);
+
+    const pickLatestBtn = makeBtn('Pick', '', 'Select Latest N Chats', 'Selects the N most recent chats (in current project/search filter) for 1-click batch export.', () => selectLatestN(latestCount), !platform.supportsBatchApi || isBatchExporting);
+
+    const selAllBtn = makeBtn('All', '', 'Select All Shown', 'Checks every conversation currently visible in the list (great for exporting a whole Project folder!).', () => {
       getFilteredChats().forEach((c) => { if (!c.sidebarOnly) selectedChatIds.add(c.id); });
       renderAllTab();
     }, !platform.supportsBatchApi || isBatchExporting);
@@ -1510,7 +1705,7 @@
     const expTxtBtn = makeBtn('TXT', '', 'Batch TXT (.txt)', 'Downloads all checked chats as a single plain-text file.', () => runBatchExport('txt'), nSel === 0 || isBatchExporting);
 
     btnGroup.onmouseleave = () => defaultHelpText();
-    btnGroup.append(selAllBtn, selNoneBtn, expMdBtn, expJsonBtn, expTxtBtn);
+    btnGroup.append(latestWrap, pickLatestBtn, selAllBtn, selNoneBtn, expMdBtn, expJsonBtn, expTxtBtn);
 
     if (isBatchExporting) {
       const stopBtn = el('button', 'ai-ce-btn ai-ce-btn-danger', 'Stop');
@@ -1518,11 +1713,12 @@
       stopBtn.onclick = () => { batchStopRequested = true; };
       btnGroup.appendChild(stopBtn);
     } else if (platform.id === 'chatgpt') {
-      const moreBtn = makeBtn('+50 More', '', 'Load Older Chats', 'Loads the next 50 conversations from your ChatGPT history.', () => loadAllChatsList(true));
+      const moreBtn = makeBtn('+50', '', 'Load 50 Older Chats', 'Loads the next 50 conversations from your ChatGPT history.', () => loadAllChatsList(true));
       btnGroup.appendChild(moreBtn);
     }
 
-    controlsBar.append(search, btnGroup);
+    if (projSelect) controlsBar.append(search, projSelect, thinkLbl, btnGroup);
+    else controlsBar.append(search, thinkLbl, btnGroup);
     renderAllChatsList();
   }
 
@@ -1567,6 +1763,9 @@
       }
 
       row.appendChild(el('div', 'ai-ce-chat-title', c.title));
+      if (c.project && c.project !== 'General') {
+        row.appendChild(el('span', 'ai-ce-proj-tag', c.project));
+      }
       if (c.updated) row.appendChild(el('span', 'ai-ce-chat-date', c.updated));
 
       const openA = el('a', 'ai-ce-chat-open', 'Open ↗');
@@ -1625,8 +1824,9 @@
     tabCurrentBtn.type = 'button';
     tabCurrentBtn.onclick = () => switchTab('current');
 
-    tabAllBtn = el('button', 'ai-ce-tab', 'All Chats (Batch)');
+    tabAllBtn = el('button', 'ai-ce-tab ai-ce-tab-batch', '☰ All Chats (Batch)');
     tabAllBtn.type = 'button';
+    tabAllBtn.title = 'Search, filter by Project, pick Latest N, and batch-export multiple chats at once';
     tabAllBtn.onclick = () => switchTab('all');
     tabs.append(tabCurrentBtn, tabAllBtn);
 
