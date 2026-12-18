@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "name": "AI Chat Exporter – ChatGPT, Claude, Gemini, Grok & Perplexity",
+  "name": "AI Chat Exporter – ChatGPT, Claude & Gemini",
   "version": "1.0.0",
   "description": "Export ChatGPT, Claude, Gemini, Grok, and Perplexity conversations to clean Markdown, TXT, JSON, or printable HTML. Bundle multiple chats too. 100% local & free.",
   "icons": {

@@ -51,3 +51,16 @@ Zero-dependency Python 3 app (standard library only) that indexes and exports lo
 
 Built by **SaudaLabs** — 100% free & open source.
 If it saved you time or you'd like to request a tweak: [☕ Support on Ko-fi](https://ko-fi.com/saudalabs)
+
+**Install on Firefox Add-ons (AMO):** https://addons.mozilla.org/en-US/firefox/addon/ai-chat-exporter-saudalabs/
+
+## More Free Open-Source Tools by SaudaLabs
+
+- [Top Posts for Instagram – Sort & Search](https://addons.mozilla.org/en-US/firefox/addon/top-posts-for-instagram/)
+- [YouTube Transcript Exporter – Copy & SRT](https://addons.mozilla.org/en-US/firefox/addon/youtube-transcript-exporter/)
+- [Bookmarks Search & Export for X (Twitter)](https://addons.mozilla.org/en-US/firefox/addon/x-bookmarks-search-export/)
+- [AI Chat Exporter – ChatGPT, Claude & Gemini](https://addons.mozilla.org/en-US/firefox/addon/ai-chat-exporter-saudalabs/)
+- [Full Page Capture – PNG, JPG & PDF](https://addons.mozilla.org/en-US/firefox/addon/full-page-capture-png-jpg-pdf/)
+
+Built by **SaudaLabs** — 100% free, local, zero-tracking tools that let you own your data.
+Want a new feature or a brand-new free extension? [Support or request on Ko-fi](https://ko-fi.com/saudalabs) · [Free DMCA-safe music (WAV + MIDI) on Gumroad](https://saudalabs.gumroad.com)
