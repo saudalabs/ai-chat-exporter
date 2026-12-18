@@ -10,7 +10,24 @@
     btnHidden: 'ai_ce_btn_hidden',
     kofiDismissed: 'ai_ce_kofi_dismissed',
     yamlFrontmatter: 'ai_ce_yaml_fm',
+    bundle: 'ai_ce_bundle_v1',
   };
+
+  function loadBundle() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.bundle);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveBundle(arr) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.bundle, JSON.stringify(arr.slice(0, 60)));
+    } catch (_) {}
+  }
 
   function readPref(key, fallback = false) {
     try {
@@ -106,6 +123,12 @@
     }
     if (host.includes('gemini.google.com')) {
       return { id: 'gemini', name: 'Gemini', color: '#1a73e8' };
+    }
+    if (host.includes('grok.com') || (host.includes('x.com') && location.pathname.startsWith('/i/grok'))) {
+      return { id: 'grok', name: 'Grok', color: '#111827' };
+    }
+    if (host.includes('perplexity.ai')) {
+      return { id: 'perplexity', name: 'Perplexity', color: '#0d9488' };
     }
     return { id: 'unknown', name: 'AI Chat', color: '#4f46e5' };
   }
@@ -377,12 +400,64 @@
     return { title: title || 'Gemini Conversation', messages };
   }
 
+  function extractGrok() {
+    const title = (document.title || 'Grok Conversation').replace(/\s*[-|/]\s*(Grok|X)\s*$/i, '').trim();
+    const filterTop = (arr) => arr.filter((n) => !arr.some((o) => o !== n && o.contains(n)));
+    const bubbles = filterTop(Array.from(document.querySelectorAll('.message-bubble, [data-testid="message"], [class*="response-content-markdown"]')));
+    const messages = [];
+
+    if (bubbles.length > 0) {
+      bubbles.forEach((node, idx) => {
+        const cls = (node.className || '') + ' ' + ((node.parentElement && node.parentElement.className) || '');
+        const isUser = /items-end|justify-end|user|bg-surface-l2/i.test(cls) || (!node.querySelector('.response-content-markdown, pre, table') && idx % 2 === 0);
+        const markdown = domToMarkdown(node);
+        const plain = (node.textContent || '').trim();
+        if (!markdown && !plain) return;
+        messages.push({ role: isUser ? 'user' : 'assistant', markdown: markdown || plain, plain: plain || markdown });
+      });
+    } else {
+      // Fallback for X embedded Grok or updated markup
+      const blocks = filterTop(Array.from(document.querySelectorAll('main [dir="auto"], main .prose, main [class*="markdown"]')));
+      blocks.forEach((node, idx) => {
+        const markdown = domToMarkdown(node);
+        const plain = (node.textContent || '').trim();
+        if (plain.length < 2) return;
+        messages.push({ role: idx % 2 === 0 ? 'user' : 'assistant', markdown: markdown || plain, plain });
+      });
+    }
+    return { title: title || 'Grok Conversation', messages };
+  }
+
+  function extractPerplexity() {
+    const title = (document.title || 'Perplexity Thread').replace(/\s*[-|]\s*Perplexity\s*$/i, '').trim();
+    const filterTop = (arr) => arr.filter((n) => !arr.some((o) => o !== n && o.contains(n)));
+    const qNodes = filterTop(Array.from(document.querySelectorAll('h1, [class*="query"], [data-testid="query-text"]')));
+    const aNodes = filterTop(Array.from(document.querySelectorAll('.prose, [class*="markdown-content"], [dir="auto"].prose')));
+
+    const all = [
+      ...qNodes.map((node) => ({ role: 'user', node })),
+      ...aNodes.map((node) => ({ role: 'assistant', node })),
+    ];
+    const ordered = sortByDocumentOrder(all.map((x) => x.node));
+    const roleMap = new Map(all.map((x) => [x.node, x.role]));
+    const messages = [];
+    for (const node of ordered) {
+      const markdown = domToMarkdown(node);
+      const plain = (node.textContent || '').trim();
+      if (!markdown && !plain) continue;
+      messages.push({ role: roleMap.get(node), markdown: markdown || plain, plain: plain || markdown });
+    }
+    return { title: title || 'Perplexity Thread', messages };
+  }
+
   function extractConversation() {
     const platform = detectPlatform();
     let res;
     if (platform.id === 'chatgpt') res = extractChatGpt();
     else if (platform.id === 'claude') res = extractClaude();
     else if (platform.id === 'gemini') res = extractGemini();
+    else if (platform.id === 'grok') res = extractGrok();
+    else if (platform.id === 'perplexity') res = extractPerplexity();
     else res = { title: document.title || 'Conversation', messages: [] };
 
     const messages = (res.messages || []).map((m, idx) => ({
@@ -518,36 +593,49 @@
 
   // ---------- Scoped Styles ----------
   const STYLES = `
-    /* Native header Export button (top-right, next to Share) */
+    /* High-contrast native header Export button (top-right, next to Share) */
     .ai-ce-header-btn {
       appearance: none;
-      border: 1px solid rgba(128, 128, 128, 0.28);
-      background: rgba(79, 70, 229, 0.14);
-      color: inherit;
+      border: 1px solid rgba(99, 102, 241, 0.75);
+      background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%);
+      color: #ffffff !important;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 12.5px;
-      font-weight: 600;
-      padding: 5px 11px;
+      font-weight: 700;
+      padding: 6px 12px;
       border-radius: 999px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      margin: 0 6px;
+      margin: 0 8px;
       white-space: nowrap;
-      line-height: 1.3;
-      transition: background 0.14s ease, border-color 0.14s ease;
+      line-height: 1.25;
+      box-shadow: 0 2px 10px rgba(79, 70, 229, 0.35);
+      transition: transform 0.12s ease, filter 0.14s ease;
     }
     .ai-ce-header-btn:hover {
-      background: rgba(79, 70, 229, 0.26);
-      border-color: rgba(79, 70, 229, 0.6);
+      filter: brightness(1.08);
+      transform: translateY(-1px);
     }
     .ai-ce-header-dot {
       width: 7px;
       height: 7px;
       border-radius: 999px;
-      background: #6366f1;
+      background: #a5f3fc;
       flex-shrink: 0;
+    }
+    .ai-ce-bundle-bar {
+      background: #eef2ff;
+      border-bottom: 1px solid #d7defa;
+      padding: 7px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: #312e81;
     }
 
     /* Native item injected inside "..." menus */
@@ -944,6 +1032,7 @@
   let btnHidden = readPref(STORAGE_KEYS.btnHidden, false);
   let kofiDismissed = readPref(STORAGE_KEYS.kofiDismissed, false);
   let hoveredExportKind = null;
+  let bundleItems = loadBundle();
 
   let launcher = null;
   let backdrop = null;
@@ -953,6 +1042,11 @@
   let statsEl = null;
   let helpTitleEl = null;
   let helpBodyEl = null;
+  let bundleLabelEl = null;
+  let addBundleBtn = null;
+  let dlBundleMdBtn = null;
+  let dlBundleJsonBtn = null;
+  let clearBundleBtn = null;
   let bodyArea = null;
   let footerArea = null;
   let copyMdBtn = null;
@@ -961,6 +1055,47 @@
   let dlTxtBtn = null;
   let dlJsonBtn = null;
   let dlHtmlBtn = null;
+
+  function updateBundleUI() {
+    bundleItems = loadBundle();
+    const n = bundleItems.length;
+    if (bundleLabelEl) {
+      bundleLabelEl.textContent = n
+        ? `Multi-Chat Bundle: ${n} conversation${n === 1 ? '' : 's'} queued on ${detectPlatform().name}`
+        : 'Want to export multiple chats at once? Click "+ Add to Bundle" in each chat, then export all together.';
+    }
+    if (dlBundleMdBtn) dlBundleMdBtn.disabled = n === 0;
+    if (dlBundleJsonBtn) dlBundleJsonBtn.disabled = n === 0;
+    if (clearBundleBtn) clearBundleBtn.disabled = n === 0;
+  }
+
+  function exportBundleMarkdown() {
+    const list = loadBundle();
+    if (!list.length) return '';
+    const out = [
+      `# AI Conversations Bundle (${list.length} chats)`,
+      '',
+      `- **Exported:** ${new Date().toISOString().slice(0, 10)}`,
+      '',
+      '---',
+      '',
+    ];
+    list.forEach((c, i) => {
+      out.push(`# ${i + 1}. ${c.title}`);
+      out.push('');
+      out.push(`- **Platform:** ${c.platform} · **URL:** ${c.url} · **Messages:** ${c.messages.length}`);
+      out.push('');
+      for (const m of c.messages) {
+        out.push(m.role === 'user' ? '### User' : `### ${c.platform}`);
+        out.push('');
+        out.push(m.markdown);
+        out.push('');
+      }
+      out.push('---');
+      out.push('');
+    });
+    return out.join('\n');
+  }
 
   function getExportHelpInfo(kind) {
     const msgs = getFilteredMessages();
@@ -1009,6 +1144,24 @@
       return {
         title: `Standalone Printable Webpage (.html) — ${count} ${msgWord}`,
         body: `Downloads a self-contained offline webpage with clean styled cards for ${rolesNote}. Double-click to read in any browser, or press Ctrl+P to save as a neat PDF.`,
+      };
+    }
+    if (kind === 'bundle_add') {
+      return {
+        title: 'Add Current Chat to Local Multi-Chat Bundle',
+        body: 'Saves this conversation into your local browser queue so you can open other chats, add them too, and download all of them in a single Markdown or JSON file.',
+      };
+    }
+    if (kind === 'bundle_md') {
+      return {
+        title: `Export Bundle as Single Markdown (${bundleItems.length} chats)`,
+        body: 'Combines every conversation you added to the bundle into one structured .md archive — ready for Obsidian, Notion, or backups.',
+      };
+    }
+    if (kind === 'bundle_json') {
+      return {
+        title: `Export Bundle as JSON (${bundleItems.length} chats)`,
+        body: 'Exports all queued conversations in a single structured .json archive for backups or scripts.',
       };
     }
     return {
@@ -1070,12 +1223,12 @@
     if (!kofiDismissed) {
       const card = el('div', 'ai-ce-kofi-card');
       const textBox = el('div', 'ai-ce-kofi-text');
-      textBox.appendChild(el('span', 'ai-ce-kofi-title', '100% free & private — built by SaudaLabs'));
+      textBox.appendChild(el('span', 'ai-ce-kofi-title', '☕ 100% free, open & private — built by an indie maker (SaudaLabs)'));
       textBox.appendChild(
         el('span', '', 'Saved you time, or want a feature / custom tweak? Say hi or support development on Ko-fi.')
       );
       const actions = el('div', 'ai-ce-kofi-actions');
-      const link = el('a', 'ai-ce-kofi-link', 'Support on Ko-fi ↗');
+      const link = el('a', 'ai-ce-kofi-link', '☕ Support or Request on Ko-fi ↗');
       link.href = KOFI_URL;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
@@ -1095,7 +1248,7 @@
     } else {
       const mini = el('div', 'ai-ce-footer-mini');
       mini.appendChild(el('span', '', '100% local in your browser · Zero data collected'));
-      const supportLink = el('a', '', 'Support or request features on Ko-fi ↗');
+      const supportLink = el('a', '', '☕ Support or request features on Ko-fi ↗');
       supportLink.href = KOFI_URL;
       supportLink.target = '_blank';
       supportLink.rel = 'noopener noreferrer';
@@ -1127,9 +1280,10 @@
 
     const filtered = getFilteredMessages();
     const disabled = filtered.length === 0;
-    [copyMdBtn, copyTxtBtn, dlMdBtn, dlTxtBtn, dlJsonBtn, dlHtmlBtn].forEach((b) => {
-      b.disabled = disabled;
+    [copyMdBtn, copyTxtBtn, dlMdBtn, dlTxtBtn, dlJsonBtn, dlHtmlBtn, addBundleBtn].forEach((b) => {
+      if (b) b.disabled = disabled;
     });
+    updateBundleUI();
 
     const words = filtered.reduce((acc, m) => acc + m.plain.split(/\s+/).filter(Boolean).length, 0);
     statsEl.textContent = `${filtered.length} of ${convData.messages.length} messages · ${words.toLocaleString('en-US')} words`;
@@ -1325,10 +1479,66 @@
     helpBodyEl = el('div', '', '');
     helpBar.append(helpTitleEl, helpBodyEl);
 
+    // Multi-Chat Bundle bar (collect multiple chats & export together)
+    const bundleBar = el('div', 'ai-ce-bundle-bar');
+    bundleLabelEl = el('span', '', '');
+    const bundleBtns = el('div', 'ai-ce-btn-group');
+
+    addBundleBtn = el('button', 'ai-ce-btn', '+ Add to Bundle');
+    addBundleBtn.type = 'button';
+    addBundleBtn.onclick = () => {
+      const msgs = getFilteredMessages();
+      if (!msgs.length || !convData) return;
+      const list = loadBundle().filter((c) => c.url !== convData.url);
+      list.push({
+        title: convData.title,
+        platform: convData.platform.name,
+        url: convData.url,
+        savedAt: new Date().toISOString(),
+        messages: msgs.map(({ role, markdown, plain }) => ({ role, markdown, plain })),
+      });
+      saveBundle(list);
+      updateBundleUI();
+      flashButton(addBundleBtn, `Added (${list.length})`);
+    };
+
+    dlBundleMdBtn = el('button', 'ai-ce-btn', 'Bundle .md');
+    dlBundleMdBtn.type = 'button';
+    dlBundleMdBtn.onclick = () => {
+      const md = exportBundleMarkdown();
+      if (!md) return;
+      downloadBlob(`ai-chats-bundle-${new Date().toISOString().slice(0, 10)}.md`, md, 'text/markdown;charset=utf-8');
+      flashButton(dlBundleMdBtn, 'Saved');
+    };
+
+    dlBundleJsonBtn = el('button', 'ai-ce-btn', 'Bundle .json');
+    dlBundleJsonBtn.type = 'button';
+    dlBundleJsonBtn.onclick = () => {
+      const list = loadBundle();
+      if (!list.length) return;
+      downloadBlob(`ai-chats-bundle-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(list, null, 2), 'application/json;charset=utf-8');
+      flashButton(dlBundleJsonBtn, 'Saved');
+    };
+
+    clearBundleBtn = el('button', 'ai-ce-btn', 'Clear');
+    clearBundleBtn.type = 'button';
+    clearBundleBtn.onclick = () => {
+      saveBundle([]);
+      updateBundleUI();
+    };
+
+    bindHelp(addBundleBtn, 'bundle_add');
+    bindHelp(dlBundleMdBtn, 'bundle_md');
+    bindHelp(dlBundleJsonBtn, 'bundle_json');
+    bundleBtns.onmouseleave = () => { hoveredExportKind = null; updateExportHelpUI(); };
+
+    bundleBtns.append(addBundleBtn, dlBundleMdBtn, dlBundleJsonBtn, clearBundleBtn);
+    bundleBar.append(bundleLabelEl, bundleBtns);
+
     bodyArea = el('div', 'ai-ce-body');
     footerArea = el('div', 'ai-ce-footer');
 
-    modal.append(header, toolbar, actions, helpBar, bodyArea, footerArea);
+    modal.append(header, toolbar, actions, helpBar, bundleBar, bodyArea, footerArea);
     backdrop.appendChild(modal);
     document.body.appendChild(backdrop);
 
@@ -1394,7 +1604,7 @@
       btn.id = 'ai-ce-header-btn';
       btn.type = 'button';
       btn.title = 'Export this conversation to Markdown, TXT, JSON, or printable HTML';
-      btn.append(el('span', 'ai-ce-header-dot'), el('span', '', 'Export'));
+      btn.append(el('span', 'ai-ce-header-dot'), el('span', '', 'Export Chat'));
       btn.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();

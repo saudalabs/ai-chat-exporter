@@ -594,7 +594,7 @@ DASHBOARD_HTML = r"""<!doctype html>
       <span class="tag">Claude Code · Antigravity · Codex</span>
       <span class="tag">100% Offline &amp; Private</span>
     </div>
-    <a class="kofi-top" href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer">Support SaudaLabs on Ko-fi ↗</a>
+    <a class="kofi-top" href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer">☕ Support SaudaLabs on Ko-fi ↗</a>
   </header>
 
   <div class="layout">
@@ -642,7 +642,7 @@ DASHBOARD_HTML = r"""<!doctype html>
 
   <footer>
     <span>Runs 100% locally on 127.0.0.1 · Zero telemetry · Reads only local app folders</span>
-    <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer">Built by SaudaLabs — Support or request features on Ko-fi ↗</a>
+    <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer">☕ 100% free &amp; private by SaudaLabs — Support or request features on Ko-fi ↗</a>
   </footer>
 
 <script>

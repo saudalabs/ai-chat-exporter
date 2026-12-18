@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "AI Chat Exporter – ChatGPT, Claude & Gemini",
-  "version": "1.1.0",
-  "description": "Export ChatGPT, Claude, and Gemini conversations to clean Markdown, TXT, JSON, or printable HTML. Search messages & copy fast. 100% local & free.",
+  "name": "AI Chat Exporter – ChatGPT, Claude, Gemini, Grok & Perplexity",
+  "version": "1.0.0",
+  "description": "Export ChatGPT, Claude, Gemini, Grok, and Perplexity conversations to clean Markdown, TXT, JSON, or printable HTML. Bundle multiple chats too. 100% local & free.",
   "icons": {
     "48": "icons/icon-48.png",
     "96": "icons/icon-96.png",
@@ -23,7 +23,10 @@
         "https://chatgpt.com/*",
         "https://chat.openai.com/*",
         "https://claude.ai/*",
-        "https://gemini.google.com/*"
+        "https://gemini.google.com/*",
+        "https://grok.com/*",
+        "https://x.com/i/grok*",
+        "https://www.perplexity.ai/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"

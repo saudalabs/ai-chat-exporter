@@ -5,7 +5,7 @@
 <title>AI Chat Exporter</title>
 <style>
   body {
-    width: 315px;
+    width: 325px;
     margin: 0;
     padding: 14px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -15,7 +15,7 @@
     line-height: 1.45;
   }
   .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .head img { width: 28px; height: 28px; border-radius: 6px; }
+  .head img { width: 30px; height: 30px; border-radius: 7px; }
   .title { font-weight: 700; font-size: 14px; color: #11151d; }
   .sub { font-size: 11.5px; color: #5b6476; }
   .box {
@@ -29,15 +29,15 @@
   }
   .box ul { margin: 6px 0 0; padding-left: 17px; }
   .box li { margin-bottom: 4px; }
-  .links { display: flex; gap: 6px; margin-bottom: 10px; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .btn {
-    flex: 1;
+    flex: 1 1 85px;
     border: 1px solid #d5dbe7;
     background: #ffffff;
     color: #181c24;
     font-size: 12px;
     font-weight: 600;
-    padding: 7px 6px;
+    padding: 6px 8px;
     border-radius: 8px;
     text-align: center;
     text-decoration: none;
@@ -59,13 +59,13 @@
     <img src="icons/icon-48.png" alt="">
     <div>
       <div class="title">AI Chat Exporter</div>
-      <div class="sub">ChatGPT · Claude · Gemini · 100% local</div>
+      <div class="sub">ChatGPT · Claude · Gemini · Grok · Perplexity</div>
     </div>
   </div>
   <div class="box" id="statusBox">
-    Open any conversation on ChatGPT, Claude, or Gemini to export it cleanly to Markdown, TXT, JSON, or printable HTML:
+    Open any AI conversation to export it to Markdown, TXT, JSON, or printable HTML — or collect multiple chats into a local Bundle:
     <ul>
-      <li>Click <strong>Export</strong> in the top-right bar next to Share</li>
+      <li>Click <strong>Export Chat</strong> in the top-right bar</li>
       <li>Or inside the conversation <strong>•••</strong> menu</li>
       <li>Or click this toolbar icon while a chat is open</li>
     </ul>
@@ -74,10 +74,12 @@
     <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT ↗</a>
     <a class="btn" href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude ↗</a>
     <a class="btn" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini ↗</a>
+    <a class="btn" href="https://grok.com/" target="_blank" rel="noopener noreferrer">Grok ↗</a>
+    <a class="btn" href="https://www.perplexity.ai/" target="_blank" rel="noopener noreferrer">Perplexity ↗</a>
   </div>
   <div class="foot">
-    <span>Built by SaudaLabs</span>
-    <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer">Support on Ko-fi ↗</a>
+    <span>☕ SaudaLabs · Indie</span>
+    <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer">☕ Support on Ko-fi ↗</a>
   </div>
   <script src="popup.js"></script>
 </body>

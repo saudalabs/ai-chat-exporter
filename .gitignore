@@ -1,6 +1,7 @@
 *.zip
 *.xpi
-.DS_Store
-Thumbs.db
+amo-assets/
 exports/
 __pycache__/
+.DS_Store
+Thumbs.db
