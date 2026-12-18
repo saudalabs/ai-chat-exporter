@@ -1,0 +1,396 @@
+{
+  "ai_ext_description": {
+    "message": "Export ChatGPT, Claude, Gemini, Grok and Perplexity chats to Markdown, TXT, JSON or HTML. Batch export too. 100% local and free."
+  },
+  "ai_popup_intro": {
+    "message": "Open any AI conversation to export it to Markdown, TXT, JSON, or printable HTML — or collect multiple chats into a local Bundle:"
+  },
+  "ai_popup_tip_button": {
+    "message": "Click **Export Chat** in the top-right bar"
+  },
+  "ai_popup_tip_menu": {
+    "message": "Or inside the conversation **•••** menu"
+  },
+  "ai_popup_tip_icon": {
+    "message": "Or click this toolbar icon while a chat is open"
+  },
+  "ai_popup_indie": {
+    "message": "☕ SaudaLabs · Indie"
+  },
+  "ai_popup_support": {
+    "message": "☕ Support on Ko-fi ↗"
+  },
+  "ai_launcher_tab": {
+    "message": "AI"
+  },
+  "ai_export_chat": {
+    "message": "Export Chat"
+  },
+  "ai_export_all_chats": {
+    "message": "Export All Chats"
+  },
+  "ai_header_btn_tip": {
+    "message": "Export this chat or batch-export all chats (MD / TXT / JSON / HTML)"
+  },
+  "ai_kofi_title": {
+    "message": "☕ 100% free, open & private (SaudaLabs)"
+  },
+  "ai_kofi_text": {
+    "message": "Saved you time or want a feature? Support indie development on Ko-fi."
+  },
+  "ai_kofi_support": {
+    "message": "☕ Support on Ko-fi ↗"
+  },
+  "ai_footer_local": {
+    "message": "100% local in your browser · Zero data collected"
+  },
+  "ai_footer_support": {
+    "message": "☕ Support or request features on Ko-fi ↗"
+  },
+  "ai_flash_copied": {
+    "message": "Copied!"
+  },
+  "ai_flash_failed": {
+    "message": "Failed"
+  },
+  "ai_flash_saved": {
+    "message": "Saved"
+  },
+  "ai_search_messages": {
+    "message": "Search messages..."
+  },
+  "ai_chk_user": {
+    "message": "User"
+  },
+  "ai_chk_ai": {
+    "message": "AI"
+  },
+  "ai_chk_thinking": {
+    "message": "Thinking"
+  },
+  "ai_thinking_tip": {
+    "message": "Include Claude / ChatGPT thinking & reasoning blocks (fetched directly from session API — no need to expand them on page)"
+  },
+  "ai_copy_md": {
+    "message": "Copy MD"
+  },
+  "ai_help_copy_title": {
+    "message": "Copy Markdown"
+  },
+  "ai_help_copy_body": {
+    "message": "Copies formatted Markdown with code blocks straight to clipboard."
+  },
+  "ai_help_md_title": {
+    "message": "Markdown (.md)"
+  },
+  "ai_help_md_body": {
+    "message": "Obsidian/Notion note with title, source URL, and preserved code blocks."
+  },
+  "ai_help_txt_title": {
+    "message": "Plain Text (.txt)"
+  },
+  "ai_help_txt_body": {
+    "message": "Clean text with [USER]/[AI] labels — opens in Notepad or Word."
+  },
+  "ai_help_json_title": {
+    "message": "JSON (.json)"
+  },
+  "ai_help_json_body": {
+    "message": "Full structured backup with metadata, Markdown, and plain text."
+  },
+  "ai_help_html_title": {
+    "message": "Printable HTML (.html)"
+  },
+  "ai_help_html_body": {
+    "message": "Standalone offline webpage with styled cards — press Ctrl+P to save as PDF."
+  },
+  "ai_help_refresh_title": {
+    "message": "Refresh"
+  },
+  "ai_help_refresh_body": {
+    "message": "Re-read the active conversation from the page/session."
+  },
+  "ai_loading_title": {
+    "message": "Loading..."
+  },
+  "ai_loading_help": {
+    "message": "Reading conversation locally from your active session..."
+  },
+  "ai_loading_body": {
+    "message": "Loading current conversation locally..."
+  },
+  "ai_empty_no_messages": {
+    "message": "No messages found in the open view yet. Open a chat (or switch to the \"All Chats (Batch)\" tab to export any conversation directly!)."
+  },
+  "ai_empty_no_match": {
+    "message": "No messages match your search or role filter."
+  },
+  "ai_role_user": {
+    "message": "User"
+  },
+  "ai_msg_copy": {
+    "message": "Copy"
+  },
+  "ai_help_selected_one": {
+    "message": "$p1$ chat selected",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_help_selected_other": {
+    "message": "$p1$ chats selected",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_help_found": {
+    "message": "$p1$ chats found",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_help_batch_default": {
+    "message": "Check the chats you want and export them all in one Markdown, TXT, or JSON file."
+  },
+  "ai_help_msgs_words": {
+    "message": "$p1$ messages · $p2$ words",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "ai_help_hover": {
+    "message": "Hover over any export button to see what format and fields it outputs."
+  },
+  "ai_batch_unsupported": {
+    "message": "Batch API is supported on ChatGPT & Claude. Click any chat below to open and export it."
+  },
+  "ai_batch_loading": {
+    "message": "Loading your $p1$ conversations locally...",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_batch_loaded": {
+    "message": "Loaded $p1$ conversations locally. Select any and export all at once.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_batch_none": {
+    "message": "No conversations returned yet. Make sure you are signed in to $p1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_batch_load_failed": {
+    "message": "Could not load $p1$ conversation list.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_batch_selected_latest": {
+    "message": "Selected the $p1$ most recent matching chats.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_batch_fetching": {
+    "message": "Fetching $p1$ / $p2$: $p3$...",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      },
+      "p3": {
+        "content": "$3"
+      }
+    }
+  },
+  "ai_batch_none_fetched": {
+    "message": "No messages could be fetched for the selected chats."
+  },
+  "ai_batch_summary_done": {
+    "message": "Exported $p1$ of $p2$",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "ai_batch_summary_failed": {
+    "message": "; $p1$ failed: $p2$",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "ai_batch_summary_empty": {
+    "message": "; $p1$ empty",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_search_chats": {
+    "message": "Search $p1$ chats or projects...",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_filter_project_tip": {
+    "message": "Filter chats by Project folder"
+  },
+  "ai_all_projects": {
+    "message": "All Projects ($p1$)",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_project_general": {
+    "message": "General"
+  },
+  "ai_batch_thinking_tip": {
+    "message": "Include Claude / ChatGPT thinking blocks in batch export"
+  },
+  "ai_latest_label": {
+    "message": "Latest:"
+  },
+  "ai_latest_tip": {
+    "message": "Type how many latest chats to select (e.g. 10, 25, 50) and click Latest"
+  },
+  "ai_pick": {
+    "message": "Pick"
+  },
+  "ai_pick_title": {
+    "message": "Select Latest N Chats"
+  },
+  "ai_pick_body": {
+    "message": "Selects the N most recent chats (in current project/search filter) for 1-click batch export."
+  },
+  "ai_all": {
+    "message": "All"
+  },
+  "ai_all_title": {
+    "message": "Select All Shown"
+  },
+  "ai_all_body": {
+    "message": "Checks every conversation currently visible in the list (great for exporting a whole Project folder!)."
+  },
+  "ai_none": {
+    "message": "None"
+  },
+  "ai_none_title": {
+    "message": "Clear Selection"
+  },
+  "ai_none_body": {
+    "message": "Unchecks all selected conversations."
+  },
+  "ai_export_md": {
+    "message": "Export MD ($p1$)",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_bmd_title": {
+    "message": "Batch Markdown (.md)"
+  },
+  "ai_bmd_body": {
+    "message": "Fetches all checked chats in 1 go and downloads one combined .md archive (Obsidian/Notion ready)."
+  },
+  "ai_bjson_title": {
+    "message": "Batch JSON (.json)"
+  },
+  "ai_bjson_body": {
+    "message": "Downloads all checked chats as a single structured .json archive."
+  },
+  "ai_btxt_title": {
+    "message": "Batch TXT (.txt)"
+  },
+  "ai_btxt_body": {
+    "message": "Downloads all checked chats as a single plain-text file."
+  },
+  "ai_stop": {
+    "message": "Stop"
+  },
+  "ai_more_title": {
+    "message": "Load 50 Older Chats"
+  },
+  "ai_more_body": {
+    "message": "Loads the next 50 conversations from your ChatGPT history."
+  },
+  "ai_list_loading": {
+    "message": "Loading your conversation list locally..."
+  },
+  "ai_list_nomatch": {
+    "message": "No chats matched \"$p1$\".",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_list_empty": {
+    "message": "No conversations found yet."
+  },
+  "ai_open": {
+    "message": "Open ↗"
+  },
+  "ai_tab_current": {
+    "message": "Current Chat"
+  },
+  "ai_tab_all": {
+    "message": "☰ All Chats (Batch)"
+  },
+  "ai_tab_all_tip": {
+    "message": "Search, filter by Project, pick Latest N, and batch-export multiple chats at once"
+  },
+  "ai_untitled_chat": {
+    "message": "Untitled Chat"
+  },
+  "ai_untitled_project_chat": {
+    "message": "Untitled Project Chat"
+  },
+  "ai_untitled_claude_chat": {
+    "message": "Untitled Claude Chat"
+  },
+  "ai_sidebar": {
+    "message": "Sidebar"
+  }
+}

@@ -596,6 +596,9 @@ DASHBOARD_HTML = r"""<!doctype html>
   .tag { font-size: 11px; background: rgba(255,255,255,0.14); padding: 3px 8px; border-radius: 999px; font-weight: 600; }
   .kofi-top { text-decoration: none; background: #29abe0; color: #fff; font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 8px; }
   .kofi-top:hover { filter: brightness(0.95); }
+  .lang-btn { border: 1px solid rgba(255,255,255,0.35); background: transparent; color: #fff; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; cursor: pointer; }
+  .lang-btn:hover { background: rgba(255,255,255,0.16); }
+  .head-right { display: flex; align-items: center; gap: 10px; }
 
   .layout { flex: 1; display: grid; grid-template-columns: 360px 1fr; min-height: 0; }
   .sidebar { background: #fff; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; min-height: 0; }
@@ -646,24 +649,27 @@ DASHBOARD_HTML = r"""<!doctype html>
     <div class="brand">
       Local AI Conversation Exporter
       <span class="tag">Claude Code · Antigravity · Codex</span>
-      <span class="tag">100% Offline &amp; Private</span>
+      <span class="tag" data-i18n="tag_private">100% Offline &amp; Private</span>
     </div>
-    <a class="kofi-top" href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer">☕ Support SaudaLabs on Ko-fi ↗</a>
+    <div class="head-right">
+      <button class="lang-btn" id="langBtn" type="button">PT</button>
+      <a class="kofi-top" href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer" data-i18n="kofi_top">☕ Support SaudaLabs on Ko-fi ↗</a>
+    </div>
   </header>
 
   <div class="layout">
     <aside class="sidebar">
       <div class="side-top">
         <div class="tabs" id="appTabs">
-          <button class="tab active" data-app="all">All</button>
+          <button class="tab active" data-app="all" data-i18n="tab_all">All</button>
           <button class="tab" data-app="claude">Claude Code</button>
           <button class="tab" data-app="antigravity">Antigravity</button>
           <button class="tab" data-app="codex">Codex</button>
         </div>
-        <input class="search" id="searchInput" type="search" placeholder="Search titles or projects...">
+        <input class="search" id="searchInput" type="search" data-i18n-ph="search_ph" placeholder="Search titles or projects...">
         <div class="side-actions">
           <span id="countLabel">Loading...</span>
-          <button class="btn" id="zipBtn" title="Export all currently filtered conversations as a ZIP archive">Export Filtered ZIP</button>
+          <button class="btn" id="zipBtn" data-i18n="zip_btn">Export Filtered ZIP</button>
         </div>
       </div>
       <div class="list" id="convList"></div>
@@ -672,12 +678,12 @@ DASHBOARD_HTML = r"""<!doctype html>
     <main class="main">
       <div class="toolbar">
         <div class="btn-group">
-          <label class="chk"><input type="checkbox" id="toolsChk"> Include thinking &amp; tools</label>
-          <label class="chk"><input type="checkbox" id="fmChk"> YAML Frontmatter</label>
-          <button class="btn" id="refreshBtn">Refresh Index</button>
+          <label class="chk"><input type="checkbox" id="toolsChk"> <span data-i18n="chk_tools">Include thinking &amp; tools</span></label>
+          <label class="chk"><input type="checkbox" id="fmChk"> <span data-i18n="chk_fm">YAML Frontmatter</span></label>
+          <button class="btn" id="refreshBtn" data-i18n="refresh">Refresh Index</button>
         </div>
         <div class="btn-group">
-          <button class="btn btn-primary" id="copyMdBtn" disabled>Copy MD</button>
+          <button class="btn btn-primary" id="copyMdBtn" data-i18n="copy_md" disabled>Copy MD</button>
           <button class="btn" id="dlMdBtn" disabled>.md</button>
           <button class="btn" id="dlTxtBtn" disabled>.txt</button>
           <button class="btn" id="dlJsonBtn" disabled>.json</button>
@@ -685,18 +691,17 @@ DASHBOARD_HTML = r"""<!doctype html>
         </div>
       </div>
       <div class="help-bar" id="helpBar">
-        <div class="help-title" id="helpTitle">Select a conversation or hover over any export button</div>
-        <div id="helpBody">Hover over Copy MD, .md, .txt, .json, .html, or Export Filtered ZIP to see what format each option creates.</div>
+        <div class="help-title" id="helpTitle"></div>
+        <div id="helpBody"></div>
       </div>
       <div class="viewer" id="viewer">
-        <div class="empty">Select any local conversation on the left to preview, copy, or export.</div>
-      </div>
+        </div>
     </main>
   </div>
 
   <footer>
-    <span>Runs 100% locally on 127.0.0.1 · Zero telemetry · Reads only local app folders</span>
-    <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer">☕ 100% free &amp; private by SaudaLabs — Support or request features on Ko-fi ↗</a>
+    <span data-i18n="footer_local">Runs 100% locally on 127.0.0.1 · Zero telemetry · Reads only local app folders</span>
+    <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer" data-i18n="footer_kofi">☕ 100% free &amp; private by SaudaLabs — Support or request features on Ko-fi ↗</a>
   </footer>
 
 <script>
@@ -705,6 +710,108 @@ let activeApp = 'all';
 let selectedId = null;
 let currentDetail = null;
 let selSeq = 0;
+
+// ---------- Tiny in-page dictionary (en / pt) ----------
+const I18N = {
+  en: {
+    tag_private: '100% Offline & Private',
+    kofi_top: '☕ Support SaudaLabs on Ko-fi ↗',
+    tab_all: 'All',
+    search_ph: 'Search titles or projects...',
+    zip_btn: 'Export Filtered ZIP',
+    zip_tip: 'Export all currently filtered conversations as a ZIP archive',
+    chk_tools: 'Include thinking & tools',
+    chk_fm: 'YAML Frontmatter',
+    refresh: 'Refresh Index',
+    copy_md: 'Copy MD',
+    copied: 'Copied!',
+    failed: 'Failed',
+    footer_local: 'Runs 100% locally on 127.0.0.1 · Zero telemetry · Reads only local app folders',
+    footer_kofi: '☕ 100% free & private by SaudaLabs — Support or request features on Ko-fi ↗',
+    lang_switch: 'Mudar para português',
+    viewer_initial: 'Select any local conversation on the left to preview, copy, or export.',
+    viewer_loading: 'Loading conversation...',
+    viewer_error: 'Could not read conversation file.',
+    viewer_empty_log: 'No user/assistant text messages found in this log (try toggling "Include thinking & tools").',
+    count_scanning: 'Scanning local folders...',
+    count_error: 'Could not scan local folders.',
+    count_n: '{1} conversations',
+    role_user: 'User',
+    role_tool: 'Tool',
+    tools_on: 'including thinking & tool calls',
+    tools_off: 'clean User + Assistant messages only',
+    fm_copy: ', with YAML frontmatter',
+    fm_md: ' + YAML frontmatter',
+    help_copy_title: 'Copy Markdown ({1} messages)',
+    help_copy_body: 'Copies the conversation ({1}{2}) straight to your clipboard to paste into Obsidian, Notion, or Docs.',
+    help_md_title: 'Markdown file (.md) — {1} messages',
+    help_md_body: 'Best for Obsidian, Notion, or knowledge bases. Includes title, app, project, date, and {1}{2}.',
+    help_txt_title: 'Plain Text (.txt) — {1} messages',
+    help_txt_body: 'Lightweight text file with [USER] / [ASSISTANT] labels separated by dashed lines ({1}). Opens in Notepad or Word.',
+    help_json_title: 'Structured JSON (.json) — {1} messages',
+    help_json_body: 'Full structured backup with metadata, timestamps, roles, and exact content ({1}). Best for scripts or archiving.',
+    help_html_title: 'Standalone Printable Webpage (.html) — {1} messages',
+    help_html_body: 'Self-contained offline webpage with styled User/Assistant cards ({1}). Open in any browser or press Ctrl+P to save as a neat PDF.',
+    help_zip_title: 'Batch Export Filtered ZIP ({1} conversations)',
+    help_zip_body: 'Exports all {1} currently filtered conversations as clean .md files organized into folders by app (claude/, antigravity/, codex/), {2}.',
+    help_ready_title: 'Ready to export "{1}" ({2} messages)',
+    help_select: 'Select a conversation on the left',
+    help_hover: 'Hover over Copy MD, .md, .txt, .json, .html, or Export Filtered ZIP to see what format each option produces.'
+  },
+  pt: {
+    tag_private: '100% offline e privado',
+    kofi_top: '☕ Apoie a SaudaLabs no Ko-fi ↗',
+    tab_all: 'Todos',
+    search_ph: 'Buscar títulos ou projetos...',
+    zip_btn: 'Exportar ZIP filtrado',
+    zip_tip: 'Exporta todas as conversas filtradas agora em um arquivo ZIP',
+    chk_tools: 'Incluir raciocínio e ferramentas',
+    chk_fm: 'Frontmatter YAML',
+    refresh: 'Atualizar índice',
+    copy_md: 'Copiar MD',
+    copied: 'Copiado!',
+    failed: 'Falhou',
+    footer_local: 'Roda 100% local em 127.0.0.1 · Sem telemetria · Lê só as pastas locais dos apps',
+    footer_kofi: '☕ 100% grátis e privado, por SaudaLabs — Apoie ou peça recursos no Ko-fi ↗',
+    lang_switch: 'Switch to English',
+    viewer_initial: 'Escolha uma conversa local à esquerda para ver, copiar ou exportar.',
+    viewer_loading: 'Carregando conversa...',
+    viewer_error: 'Não foi possível ler o arquivo da conversa.',
+    viewer_empty_log: 'Nenhuma mensagem de texto de usuário/assistente neste registro (tente ligar "Incluir raciocínio e ferramentas").',
+    count_scanning: 'Procurando nas pastas locais...',
+    count_error: 'Não foi possível varrer as pastas locais.',
+    count_n: '{1} conversas',
+    role_user: 'Você',
+    role_tool: 'Ferramenta',
+    tools_on: 'com raciocínio e chamadas de ferramentas',
+    tools_off: 'só as mensagens limpas do usuário e do assistente',
+    fm_copy: ', com frontmatter YAML',
+    fm_md: ' + frontmatter YAML',
+    help_copy_title: 'Copiar Markdown ({1} mensagens)',
+    help_copy_body: 'Copia a conversa ({1}{2}) direto para a área de transferência, para colar no Obsidian, Notion ou Docs.',
+    help_md_title: 'Arquivo Markdown (.md) — {1} mensagens',
+    help_md_body: 'Ideal para Obsidian, Notion ou bases de conhecimento. Inclui título, app, projeto, data e {1}{2}.',
+    help_txt_title: 'Texto simples (.txt) — {1} mensagens',
+    help_txt_body: 'Arquivo de texto leve com marcadores [USER] / [ASSISTANT] separados por linhas tracejadas ({1}). Abre no Bloco de Notas ou no Word.',
+    help_json_title: 'JSON estruturado (.json) — {1} mensagens',
+    help_json_body: 'Backup estruturado completo, com metadados, horários, papéis e o conteúdo exato ({1}). Ótimo para scripts ou arquivamento.',
+    help_html_title: 'Página web para impressão (.html) — {1} mensagens',
+    help_html_body: 'Página offline independente, com cartões de mensagens estilizados ({1}). Abra em qualquer navegador ou aperte Ctrl+P para salvar em um PDF bonito.',
+    help_zip_title: 'Exportar ZIP filtrado ({1} conversas)',
+    help_zip_body: 'Exporta as {1} conversas filtradas agora como arquivos .md limpos, organizados em pastas por app (claude/, antigravity/, codex/), {2}.',
+    help_ready_title: 'Pronto para exportar "{1}" ({2} mensagens)',
+    help_select: 'Escolha uma conversa à esquerda',
+    help_hover: 'Passe o mouse sobre Copiar MD, .md, .txt, .json, .html ou Exportar ZIP filtrado para ver o formato de cada opção.'
+  }
+};
+let lang = localStorage.getItem('ai_exporter_lang') || ((navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en');
+let indexState = 'scanning';
+let viewerKey = 'viewer_initial';
+
+function tr(key, ...args) {
+  const text = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+  return text.replace(/\{(\d+)\}/g, (_, i) => (args[i - 1] === undefined ? '' : args[i - 1]));
+}
 
 const convList = document.getElementById('convList');
 const countLabel = document.getElementById('countLabel');
@@ -723,38 +830,41 @@ const helpBody = document.getElementById('helpBody');
 
 function getFormatHelp(kind) {
   const msgCount = currentDetail && currentDetail.messages ? currentDetail.messages.length : 0;
-  const toolsNote = toolsChk.checked ? 'including thinking & tool calls' : 'clean User + Assistant messages only';
+  const toolsNote = toolsChk.checked ? tr('tools_on') : tr('tools_off');
   if (kind === 'copy_md') return {
-    title: `Copy Markdown (${msgCount} messages)`,
-    body: `Copies the conversation (${toolsNote}${fmChk.checked ? ', with YAML frontmatter' : ''}) straight to your clipboard to paste into Obsidian, Notion, or Docs.`
+    title: tr('help_copy_title', msgCount),
+    body: tr('help_copy_body', toolsNote, fmChk.checked ? tr('fm_copy') : '')
   };
   if (kind === 'md') return {
-    title: `Markdown file (.md) — ${msgCount} messages`,
-    body: `Best for Obsidian, Notion, or knowledge bases. Includes title, app, project, date, and ${toolsNote}${fmChk.checked ? ' + YAML frontmatter' : ''}.`
+    title: tr('help_md_title', msgCount),
+    body: tr('help_md_body', toolsNote, fmChk.checked ? tr('fm_md') : '')
   };
-  if (kind === 'txt') return {
-    title: `Plain Text (.txt) — ${msgCount} messages`,
-    body: `Lightweight text file with [USER] / [ASSISTANT] labels separated by dashed lines (${toolsNote}). Opens in Notepad or Word.`
-  };
-  if (kind === 'json') return {
-    title: `Structured JSON (.json) — ${msgCount} messages`,
-    body: `Full structured backup with metadata, timestamps, roles, and exact content (${toolsNote}). Best for scripts or archiving.`
-  };
-  if (kind === 'html') return {
-    title: `Standalone Printable Webpage (.html) — ${msgCount} messages`,
-    body: `Self-contained offline webpage with styled User/Assistant cards (${toolsNote}). Open in any browser or press Ctrl+P to save as a neat PDF.`
-  };
+  if (kind === 'txt') return { title: tr('help_txt_title', msgCount), body: tr('help_txt_body', toolsNote) };
+  if (kind === 'json') return { title: tr('help_json_title', msgCount), body: tr('help_json_body', toolsNote) };
+  if (kind === 'html') return { title: tr('help_html_title', msgCount), body: tr('help_html_body', toolsNote) };
   if (kind === 'zip') {
     const n = filteredItems().length;
-    return {
-      title: `Batch Export Filtered ZIP (${n} conversations)`,
-      body: `Exports all ${n} currently filtered conversations as clean .md files organized into folders by app (claude/, antigravity/, codex/), ${toolsNote}.`
-    };
+    return { title: tr('help_zip_title', n), body: tr('help_zip_body', n, toolsNote) };
   }
   return {
-    title: currentDetail ? `Ready to export "${currentDetail.title}" (${msgCount} messages)` : 'Select a conversation on the left',
-    body: 'Hover over Copy MD, .md, .txt, .json, .html, or Export Filtered ZIP to see what format each option produces.'
+    title: currentDetail ? tr('help_ready_title', currentDetail.title, msgCount) : tr('help_select'),
+    body: tr('help_hover')
   };
+}
+
+function setViewerMessage(key) {
+  viewerKey = key;
+  viewer.replaceChildren();
+  const box = document.createElement('div');
+  box.className = 'empty';
+  box.textContent = tr(key);
+  viewer.appendChild(box);
+}
+
+function renderCount() {
+  if (indexState === 'scanning') countLabel.textContent = tr('count_scanning');
+  else if (indexState === 'error') countLabel.textContent = tr('count_error');
+  else countLabel.textContent = tr('count_n', filteredItems().length);
 }
 
 function showHelp(kind) {
@@ -780,7 +890,8 @@ function filteredItems() {
 
 function renderList() {
   const items = filteredItems();
-  countLabel.textContent = `${items.length} conversations`;
+  indexState = 'done';
+  renderCount();
   convList.replaceChildren();
   const frag = document.createDocumentFragment();
   for (const it of items.slice(0, 300)) {
@@ -816,13 +927,13 @@ async function selectConversation(id) {
   const my = ++selSeq;
   renderList();
   setExportEnabled(false);
-  viewer.innerHTML = '<div class="empty">Loading conversation...</div>';
+  setViewerMessage('viewer_loading');
   const params = new URLSearchParams({ id, tools: toolsChk.checked ? '1' : '0' });
   try {
     const res = await fetch('/api/conversation?' + params.toString());
     if (my !== selSeq) return;
     if (!res.ok) {
-      viewer.innerHTML = '<div class="empty">Could not read conversation file.</div>';
+      setViewerMessage('viewer_error');
       return;
     }
     const detail = await res.json();
@@ -831,7 +942,7 @@ async function selectConversation(id) {
     renderViewer();
   } catch (_) {
     if (my !== selSeq) return;
-    viewer.innerHTML = '<div class="empty">Could not read conversation file.</div>';
+    setViewerMessage('viewer_error');
   }
 }
 
@@ -841,16 +952,17 @@ function renderViewer() {
   const msgs = currentDetail.messages || [];
   setExportEnabled(msgs.length > 0);
   if (!msgs.length) {
-    viewer.innerHTML = '<div class="empty">No user/assistant text messages found in this log (try toggling "Include thinking & tools").</div>';
+    setViewerMessage('viewer_empty_log');
     return;
   }
+  viewerKey = null;
   const frag = document.createDocumentFragment();
   for (const m of msgs) {
     const box = document.createElement('div');
     box.className = 'msg ' + (m.role === 'user' ? 'user' : 'assistant');
     const role = document.createElement('div');
     role.className = 'msg-role';
-    role.textContent = (m.role === 'user' ? 'User' : (m.role === 'assistant' ? currentDetail.appLabel : 'Tool')) + (m.timestamp ? ' · ' + m.timestamp : '');
+    role.textContent = (m.role === 'user' ? tr('role_user') : (m.role === 'assistant' ? currentDetail.appLabel : tr('role_tool'))) + (m.timestamp ? ' · ' + m.timestamp : '');
     const body = document.createElement('div');
     body.className = 'msg-body';
     body.textContent = m.content;
@@ -877,11 +989,11 @@ copyMdBtn.onclick = async () => {
     const res = await fetch(exportUrl('md'));
     if (!res.ok) throw new Error('bad response');
     await navigator.clipboard.writeText(await res.text());
-    copyMdBtn.textContent = 'Copied!';
+    copyMdBtn.textContent = tr('copied');
   } catch (_) {
-    copyMdBtn.textContent = 'Failed';
+    copyMdBtn.textContent = tr('failed');
   }
-  setTimeout(() => copyMdBtn.textContent = 'Copy MD', 1400);
+  setTimeout(() => copyMdBtn.textContent = tr('copy_md'), 1400);
 };
 dlMdBtn.onclick = () => { if (selectedId) location.href = exportUrl('md') + '&download=1'; };
 dlTxtBtn.onclick = () => { if (selectedId) location.href = exportUrl('txt') + '&download=1'; };
@@ -911,17 +1023,41 @@ toolsChk.onchange = () => { if (selectedId) selectConversation(selectedId); };
 document.getElementById('refreshBtn').onclick = () => loadIndex(true);
 
 async function loadIndex(refresh = false) {
-  countLabel.textContent = 'Scanning local folders...';
+  indexState = 'scanning';
+  renderCount();
   try {
     const res = await fetch('/api/list' + (refresh ? '?refresh=1' : ''));
     if (!res.ok) throw new Error('bad response');
     allItems = await res.json();
     renderList();
   } catch (_) {
-    countLabel.textContent = 'Could not scan local folders.';
+    indexState = 'error';
+    renderCount();
   }
 }
 
+// Paints every translatable bit of the page in the current language.
+function applyLang() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = tr(n.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(n => { n.placeholder = tr(n.dataset.i18nPh); });
+  zipBtn.title = tr('zip_tip');
+  const langBtn = document.getElementById('langBtn');
+  langBtn.textContent = lang === 'pt' ? 'EN' : 'PT';
+  langBtn.title = tr('lang_switch');
+  renderCount();
+  if (viewerKey) setViewerMessage(viewerKey); else renderViewer();
+  showHelp(null);
+  if (allItems.length) renderList();
+}
+
+document.getElementById('langBtn').onclick = () => {
+  lang = lang === 'pt' ? 'en' : 'pt';
+  try { localStorage.setItem('ai_exporter_lang', lang); } catch (_) {}
+  applyLang();
+};
+
+applyLang();
 loadIndex();
 </script>
 </body>
