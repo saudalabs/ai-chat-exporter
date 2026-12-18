@@ -571,6 +571,8 @@ DASHBOARD_HTML = r"""<!doctype html>
   .btn-primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
   .btn-primary:hover:not(:disabled) { background: #4338ca; }
   .chk { font-size: 12px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: #334155; }
+  .help-bar { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 7px 18px; font-size: 11.5px; line-height: 1.4; color: #475569; display: flex; flex-direction: column; gap: 2px; }
+  .help-title { font-weight: 700; color: #1e293b; font-size: 11.5px; }
 
   .viewer { flex: 1; overflow-y: auto; padding: 18px 22px; }
   .empty { text-align: center; padding: 60px 20px; color: #64748b; font-size: 14px; }
@@ -628,6 +630,10 @@ DASHBOARD_HTML = r"""<!doctype html>
           <button class="btn" id="dlHtmlBtn" disabled>.html</button>
         </div>
       </div>
+      <div class="help-bar" id="helpBar">
+        <div class="help-title" id="helpTitle">Select a conversation or hover over any export button</div>
+        <div id="helpBody">Hover over Copy MD, .md, .txt, .json, .html, or Export Filtered ZIP to see what format each option creates.</div>
+      </div>
       <div class="viewer" id="viewer">
         <div class="empty">Select any local conversation on the left to preview, copy, or export.</div>
       </div>
@@ -657,6 +663,56 @@ const dlTxtBtn = document.getElementById('dlTxtBtn');
 const dlJsonBtn = document.getElementById('dlJsonBtn');
 const dlHtmlBtn = document.getElementById('dlHtmlBtn');
 const zipBtn = document.getElementById('zipBtn');
+const helpTitle = document.getElementById('helpTitle');
+const helpBody = document.getElementById('helpBody');
+
+function getFormatHelp(kind) {
+  const msgCount = currentDetail && currentDetail.messages ? currentDetail.messages.length : 0;
+  const toolsNote = toolsChk.checked ? 'including thinking & tool calls' : 'clean User + Assistant messages only';
+  if (kind === 'copy_md') return {
+    title: `Copy Markdown (${msgCount} messages)`,
+    body: `Copies the conversation (${toolsNote}${fmChk.checked ? ', with YAML frontmatter' : ''}) straight to your clipboard to paste into Obsidian, Notion, or Docs.`
+  };
+  if (kind === 'md') return {
+    title: `Markdown file (.md) — ${msgCount} messages`,
+    body: `Best for Obsidian, Notion, or knowledge bases. Includes title, app, project, date, and ${toolsNote}${fmChk.checked ? ' + YAML frontmatter' : ''}.`
+  };
+  if (kind === 'txt') return {
+    title: `Plain Text (.txt) — ${msgCount} messages`,
+    body: `Lightweight text file with [USER] / [ASSISTANT] labels separated by dashed lines (${toolsNote}). Opens in Notepad or Word.`
+  };
+  if (kind === 'json') return {
+    title: `Structured JSON (.json) — ${msgCount} messages`,
+    body: `Full structured backup with metadata, timestamps, roles, and exact content (${toolsNote}). Best for scripts or archiving.`
+  };
+  if (kind === 'html') return {
+    title: `Standalone Printable Webpage (.html) — ${msgCount} messages`,
+    body: `Self-contained offline webpage with styled User/Assistant cards (${toolsNote}). Open in any browser or press Ctrl+P to save as a neat PDF.`
+  };
+  if (kind === 'zip') {
+    const n = filteredItems().length;
+    return {
+      title: `Batch Export Filtered ZIP (${n} conversations)`,
+      body: `Exports all ${n} currently filtered conversations as clean .md files organized into folders by app (claude/, antigravity/, codex/), ${toolsNote}.`
+    };
+  }
+  return {
+    title: currentDetail ? `Ready to export "${currentDetail.title}" (${msgCount} messages)` : 'Select a conversation on the left',
+    body: 'Hover over Copy MD, .md, .txt, .json, .html, or Export Filtered ZIP to see what format each option produces.'
+  };
+}
+
+function showHelp(kind) {
+  const info = getFormatHelp(kind);
+  helpTitle.textContent = info.title;
+  helpBody.textContent = info.body;
+}
+
+[['copy_md', copyMdBtn], ['md', dlMdBtn], ['txt', dlTxtBtn], ['json', dlJsonBtn], ['html', dlHtmlBtn], ['zip', zipBtn]].forEach(([k, btn]) => {
+  btn.addEventListener('mouseenter', () => { btn.title = getFormatHelp(k).body; showHelp(k); });
+  btn.addEventListener('focus', () => showHelp(k));
+  btn.addEventListener('mouseleave', () => showHelp(null));
+});
 
 function filteredItems() {
   const q = searchInput.value.trim().toLowerCase();
@@ -738,6 +794,7 @@ function renderViewer() {
     frag.appendChild(box);
   }
   viewer.appendChild(frag);
+  showHelp(null);
 }
 
 function exportUrl(fmt) {

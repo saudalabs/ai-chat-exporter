@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Chat Exporter</title>
+<style>
+  body {
+    width: 315px;
+    margin: 0;
+    padding: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #ffffff;
+    color: #181c24;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .head img { width: 28px; height: 28px; border-radius: 6px; }
+  .title { font-weight: 700; font-size: 14px; color: #11151d; }
+  .sub { font-size: 11.5px; color: #5b6476; }
+  .box {
+    background: #f6f8fc;
+    border: 1px solid #e4e8f1;
+    border-radius: 10px;
+    padding: 10px 11px;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+    color: #363f50;
+  }
+  .box ul { margin: 6px 0 0; padding-left: 17px; }
+  .box li { margin-bottom: 4px; }
+  .links { display: flex; gap: 6px; margin-bottom: 10px; }
+  .btn {
+    flex: 1;
+    border: 1px solid #d5dbe7;
+    background: #ffffff;
+    color: #181c24;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 6px;
+    border-radius: 8px;
+    text-align: center;
+    text-decoration: none;
+  }
+  .btn:hover { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+  .foot {
+    border-top: 1px solid #eceff5;
+    padding-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #6b7486;
+  }
+  .foot a { color: #1d8ec2; text-decoration: none; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <img src="icons/icon-48.png" alt="">
+    <div>
+      <div class="title">AI Chat Exporter</div>
+      <div class="sub">ChatGPT · Claude · Gemini · 100% local</div>
+    </div>
+  </div>
+  <div class="box" id="statusBox">
+    Open any conversation on ChatGPT, Claude, or Gemini to export it cleanly to Markdown, TXT, JSON, or printable HTML:
+    <ul>
+      <li>Click <strong>Export</strong> in the top-right bar next to Share</li>
+      <li>Or inside the conversation <strong>•••</strong> menu</li>
+      <li>Or click this toolbar icon while a chat is open</li>
+    </ul>
+  </div>
+  <div class="links">
+    <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT ↗</a>
+    <a class="btn" href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude ↗</a>
+    <a class="btn" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini ↗</a>
+  </div>
+  <div class="foot">
+    <span>Built by SaudaLabs</span>
+    <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer">Support on Ko-fi ↗</a>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

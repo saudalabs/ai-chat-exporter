@@ -518,16 +518,97 @@
 
   // ---------- Scoped Styles ----------
   const STYLES = `
+    /* Native header Export button (top-right, next to Share) */
+    .ai-ce-header-btn {
+      appearance: none;
+      border: 1px solid rgba(128, 128, 128, 0.28);
+      background: rgba(79, 70, 229, 0.14);
+      color: inherit;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 6px;
+      white-space: nowrap;
+      line-height: 1.3;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .ai-ce-header-btn:hover {
+      background: rgba(79, 70, 229, 0.26);
+      border-color: rgba(79, 70, 229, 0.6);
+    }
+    .ai-ce-header-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #6366f1;
+      flex-shrink: 0;
+    }
+
+    /* Native item injected inside "..." menus */
+    .ai-ce-menu-item {
+      appearance: none;
+      border: none;
+      border-top: 1px solid rgba(128, 128, 128, 0.22);
+      background: transparent;
+      color: inherit;
+      width: 100%;
+      text-align: left;
+      padding: 8px 12px;
+      margin-top: 4px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 6px;
+    }
+    .ai-ce-menu-item:hover {
+      background: rgba(99, 102, 241, 0.16);
+    }
+    .ai-ce-menu-tag {
+      font-size: 10.5px;
+      opacity: 0.75;
+      font-weight: 500;
+    }
+
+    /* Export format hover help bar (SaudaLabs standard) */
+    .ai-ce-help-bar {
+      background: #f8f9fc;
+      border-bottom: 1px solid #e6e8ee;
+      padding: 7px 18px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: #4a5364;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ai-ce-help-title {
+      font-weight: 700;
+      color: #1f2532;
+      font-size: 11.5px;
+    }
+
     #ai-ce-launcher {
       position: fixed;
       bottom: 20px;
       right: 20px;
       z-index: 99990;
-      display: flex;
+      display: none;
       align-items: center;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       color-scheme: light;
     }
+    #ai-ce-launcher.ai-ce-visible { display: flex; }
     #ai-ce-launcher.ai-ce-collapsed { right: 0; }
     .ai-ce-pill {
       display: inline-flex;
@@ -862,6 +943,7 @@
   let withFrontmatter = readPref(STORAGE_KEYS.yamlFrontmatter, false);
   let btnHidden = readPref(STORAGE_KEYS.btnHidden, false);
   let kofiDismissed = readPref(STORAGE_KEYS.kofiDismissed, false);
+  let hoveredExportKind = null;
 
   let launcher = null;
   let backdrop = null;
@@ -869,6 +951,8 @@
   let subEl = null;
   let searchInput = null;
   let statsEl = null;
+  let helpTitleEl = null;
+  let helpBodyEl = null;
   let bodyArea = null;
   let footerArea = null;
   let copyMdBtn = null;
@@ -877,6 +961,68 @@
   let dlTxtBtn = null;
   let dlJsonBtn = null;
   let dlHtmlBtn = null;
+
+  function getExportHelpInfo(kind) {
+    const msgs = getFilteredMessages();
+    const count = msgs.length;
+    const msgWord = count === 1 ? 'message' : 'messages';
+    const rolesNote =
+      includeUser && includeAssistant
+        ? 'both User and Assistant messages'
+        : includeUser
+          ? 'User messages only'
+          : includeAssistant
+            ? 'Assistant messages only'
+            : '0 messages (enable User or Assistant)';
+
+    if (kind === 'copy_md') {
+      return {
+        title: `Copy Markdown to Clipboard — ${count} ${msgWord}`,
+        body: `Copies ${rolesNote} with headings, lists, links, and fenced code blocks straight to your clipboard${withFrontmatter ? ' (with YAML frontmatter at top)' : ''} — ready to paste into Obsidian, Notion, or GitHub.`,
+      };
+    }
+    if (kind === 'copy_txt') {
+      return {
+        title: `Copy Plain Text to Clipboard — ${count} ${msgWord}`,
+        body: `Copies clean text without Markdown symbols for ${rolesNote}, with [USER] / [${convData ? convData.platform.name.toUpperCase() : 'AI'}] labels separated by dashed lines — great for Docs or email.`,
+      };
+    }
+    if (kind === 'md') {
+      return {
+        title: `Markdown file (.md) — ${count} ${msgWord}`,
+        body: `Downloads a clean .md note containing title, source URL, date, and ${rolesNote} with preserved code blocks and formatting${withFrontmatter ? ' + YAML frontmatter for Obsidian' : ''}.`,
+      };
+    }
+    if (kind === 'txt') {
+      return {
+        title: `Plain text file (.txt) — ${count} ${msgWord}`,
+        body: `Downloads a universal .txt file with ${rolesNote} labeled clearly and separated by dashed lines. Opens in Notepad, Word, or any text editor.`,
+      };
+    }
+    if (kind === 'json') {
+      return {
+        title: `Structured JSON (.json) — ${count} ${msgWord}`,
+        body: `Best for backups, scripts, or importing into other tools. Includes metadata (title, platform, URL, export date) plus an array of every message with both Markdown and plain text.`,
+      };
+    }
+    if (kind === 'html') {
+      return {
+        title: `Standalone Printable Webpage (.html) — ${count} ${msgWord}`,
+        body: `Downloads a self-contained offline webpage with clean styled cards for ${rolesNote}. Double-click to read in any browser, or press Ctrl+P to save as a neat PDF.`,
+      };
+    }
+    return {
+      title: `Ready to export ${count} ${msgWord}`,
+      body: 'Hover over any export button above to see what format it produces, what fields are included, and where it works best.',
+    };
+  }
+
+  function updateExportHelpUI() {
+    if (!helpTitleEl || !helpBodyEl) return;
+    const info = getExportHelpInfo(hoveredExportKind);
+    helpTitleEl.textContent = info.title;
+    helpBodyEl.textContent = info.body;
+  }
 
   function renderLauncher() {
     if (!launcher) return;
@@ -987,6 +1133,7 @@
 
     const words = filtered.reduce((acc, m) => acc + m.plain.split(/\s+/).filter(Boolean).length, 0);
     statsEl.textContent = `${filtered.length} of ${convData.messages.length} messages · ${words.toLocaleString('en-US')} words`;
+    updateExportHelpUI();
 
     if (convData.messages.length === 0) {
       bodyArea.appendChild(
@@ -1080,6 +1227,7 @@
     const fmChk = mkCheck('YAML Frontmatter', withFrontmatter, (v) => {
       withFrontmatter = v;
       writePref(STORAGE_KEYS.yamlFrontmatter, v);
+      updateExportHelpUI();
     });
 
     const refreshBtn = el('button', 'ai-ce-btn', 'Refresh');
@@ -1149,13 +1297,38 @@
       flashButton(dlHtmlBtn, 'Saved');
     };
 
+    const bindHelp = (btn, kind) => {
+      const show = () => {
+        hoveredExportKind = kind;
+        btn.title = getExportHelpInfo(kind).body;
+        updateExportHelpUI();
+      };
+      btn.onmouseenter = show;
+      btn.onfocus = show;
+    };
+    bindHelp(copyMdBtn, 'copy_md');
+    bindHelp(copyTxtBtn, 'copy_txt');
+    bindHelp(dlMdBtn, 'md');
+    bindHelp(dlTxtBtn, 'txt');
+    bindHelp(dlJsonBtn, 'json');
+    bindHelp(dlHtmlBtn, 'html');
+
+    btnGroup.onmouseleave = () => {
+      hoveredExportKind = null;
+      updateExportHelpUI();
+    };
     btnGroup.append(copyMdBtn, copyTxtBtn, dlMdBtn, dlTxtBtn, dlJsonBtn, dlHtmlBtn);
     actions.append(statsEl, btnGroup);
+
+    const helpBar = el('div', 'ai-ce-help-bar');
+    helpTitleEl = el('div', 'ai-ce-help-title', '');
+    helpBodyEl = el('div', '', '');
+    helpBar.append(helpTitleEl, helpBodyEl);
 
     bodyArea = el('div', 'ai-ce-body');
     footerArea = el('div', 'ai-ce-footer');
 
-    modal.append(header, toolbar, actions, bodyArea, footerArea);
+    modal.append(header, toolbar, actions, helpBar, bodyArea, footerArea);
     backdrop.appendChild(modal);
     document.body.appendChild(backdrop);
 
@@ -1180,12 +1353,119 @@
     if (backdrop) backdrop.classList.remove('ai-ce-open');
   }
 
+  // ---------- Native Header & "..." Menu Placement ----------
+  function mountHeaderExportButton() {
+    const platform = detectPlatform();
+    let anchorParent = null;
+    let insertBeforeNode = null;
+
+    if (platform.id === 'chatgpt') {
+      const shareBtn =
+        document.querySelector('header button[data-testid="share-chat-button"]') ||
+        document.querySelector('header button[aria-label*="Share" i]') ||
+        document.querySelector('header button[aria-label*="Compartilhar" i]');
+      if (shareBtn && shareBtn.parentElement) {
+        anchorParent = shareBtn.parentElement;
+        insertBeforeNode = shareBtn;
+      } else {
+        const hdr = document.querySelector('main header, header#page-header, header');
+        if (hdr && hdr.lastElementChild) {
+          anchorParent = hdr.lastElementChild;
+        }
+      }
+    } else if (platform.id === 'claude') {
+      const hdr = document.querySelector('header');
+      if (hdr && hdr.lastElementChild) {
+        anchorParent = hdr.lastElementChild;
+      }
+    } else if (platform.id === 'gemini') {
+      const topBar =
+        document.querySelector('header .right-section') ||
+        document.querySelector('top-bar-actions') ||
+        document.querySelector('header');
+      if (topBar) anchorParent = topBar;
+    }
+
+    if (!anchorParent) return false;
+
+    let btn = document.getElementById('ai-ce-header-btn');
+    if (!btn) {
+      btn = el('button', 'ai-ce-header-btn');
+      btn.id = 'ai-ce-header-btn';
+      btn.type = 'button';
+      btn.title = 'Export this conversation to Markdown, TXT, JSON, or printable HTML';
+      btn.append(el('span', 'ai-ce-header-dot'), el('span', '', 'Export'));
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openModal();
+      };
+    }
+    if (btn.parentElement !== anchorParent) {
+      if (insertBeforeNode && insertBeforeNode.parentElement === anchorParent) {
+        anchorParent.insertBefore(btn, insertBeforeNode);
+      } else {
+        anchorParent.appendChild(btn);
+      }
+    }
+    return true;
+  }
+
+  function injectIntoOpenContextMenus() {
+    const menus = document.querySelectorAll('[role="menu"]');
+    menus.forEach((menu) => {
+      if (menu.querySelector('.ai-ce-menu-item')) return;
+      const txt = (menu.textContent || '').toLowerCase();
+      // Only attach to conversation/chat menus (Rename / Share / Archive / Delete / Fixar / Compartilhar / Excluir)
+      if (!/(share|rename|archive|delete|pin|compartilhar|renomear|arquivar|excluir|fixar|export)/i.test(txt)) {
+        return;
+      }
+      const item = el('button', 'ai-ce-menu-item');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitem');
+      item.append(el('span', '', 'Export Chat'), el('span', 'ai-ce-menu-tag', 'MD · TXT · HTML'));
+      item.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        // Close host menu via Escape before opening modal
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        setTimeout(() => openModal(), 30);
+      };
+      menu.appendChild(item);
+    });
+  }
+
+  function syncPlacement() {
+    const headerMounted = mountHeaderExportButton();
+    if (launcher) {
+      launcher.classList.toggle('ai-ce-visible', !headerMounted);
+    }
+  }
+
+  function registerToolbarListener() {
+    const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+    if (!api || !api.runtime || !api.runtime.onMessage) return;
+    api.runtime.onMessage.addListener((msg) => {
+      if (!msg || msg.type !== 'SAUDALABS_AI_OPEN') return undefined;
+      openModal();
+      return Promise.resolve({ opened: true });
+    });
+  }
+
   function init() {
     injectStyles();
     launcher = el('div');
     launcher.id = 'ai-ce-launcher';
     document.body.appendChild(launcher);
     renderLauncher();
+    registerToolbarListener();
+    syncPlacement();
+
+    const obs = new MutationObserver(() => {
+      injectIntoOpenContextMenus();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    setInterval(syncPlacement, 1200);
   }
 
   if (document.readyState === 'loading') {
