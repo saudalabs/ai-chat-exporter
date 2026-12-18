@@ -32,12 +32,8 @@ def safe_filename(name: str, fallback: str = "conversation") -> str:
     return cleaned or fallback
 
 
-def iso_from_mtime(path: Path) -> str:
-    try:
-        dt = datetime.datetime.fromtimestamp(path.stat().st_mtime)
-        return dt.strftime("%Y-%m-%d %H:%M")
-    except OSError:
-        return ""
+def iso_from_stat(st) -> str:
+    return datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M")
 
 
 def strip_xml_wrapper(text: str) -> str:
@@ -94,12 +90,34 @@ def load_codex_titles() -> dict:
 
 
 # ---------- Fast Metadata Indexers ----------
-def index_claude_conversations() -> list:
+def cached_item(old: dict, fresh: dict, key: str, sig: tuple):
+    """Returns the item indexed last time when the file has not changed (same mtime and size)."""
+    hit = old.get(key)
+    if hit and hit[0] == sig:
+        fresh[key] = hit
+        return hit[1]
+    return None
+
+
+def index_claude_conversations(old: dict = None, fresh: dict = None) -> list:
     items = []
+    old = old if old is not None else {}
+    fresh = fresh if fresh is not None else {}
     pattern = str(HOME / ".claude" / "projects" / "*" / "*.jsonl")
     for path_str in glob.glob(pattern):
         p = Path(path_str)
-        if p.name.startswith("agent-") or p.stat().st_size < 40:
+        if p.name.startswith("agent-"):
+            continue
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        if st.st_size < 40:
+            continue
+        sig = (st.st_mtime_ns, st.st_size)
+        hit = cached_item(old, fresh, path_str, sig)
+        if hit:
+            items.append(hit)
             continue
         project = p.parent.name
         title = ""
@@ -137,28 +155,44 @@ def index_claude_conversations() -> list:
         if not title and not first_user:
             continue
         final_title = title or snippet_title(first_user, f"Claude Session {p.stem[:8]}")
-        mtime = p.stat().st_mtime
-        items.append({
+        item = {
             "id": f"claude:{p.parent.name}/{p.stem}",
             "app": "claude",
             "appLabel": "Claude Code",
             "title": final_title,
             "project": Path(cwd).name if cwd else project[-36:],
             "path": str(p),
-            "mtime": mtime,
-            "updated": iso_from_mtime(p),
-            "sizeKb": round(p.stat().st_size / 1024, 1),
-        })
+            "mtime": st.st_mtime,
+            "updated": iso_from_stat(st),
+            "sizeKb": round(st.st_size / 1024, 1),
+        }
+        fresh[path_str] = (sig, item)
+        items.append(item)
     return items
 
 
-def index_codex_conversations() -> list:
+def index_codex_conversations(old: dict = None, fresh: dict = None) -> list:
     items = []
+    old = old if old is not None else {}
+    fresh = fresh if fresh is not None else {}
     titles = load_codex_titles()
+    try:
+        titles_sig = (HOME / ".codex" / "session_index.jsonl").stat().st_mtime_ns
+    except OSError:
+        titles_sig = 0
     pattern = str(HOME / ".codex" / "sessions" / "**" / "*.jsonl")
     for path_str in glob.glob(pattern, recursive=True):
         p = Path(path_str)
-        if p.stat().st_size < 40:
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        if st.st_size < 40:
+            continue
+        sig = (st.st_mtime_ns, st.st_size, titles_sig)
+        hit = cached_item(old, fresh, path_str, sig)
+        if hit:
+            items.append(hit)
             continue
         sid = ""
         cwd = ""
@@ -191,23 +225,26 @@ def index_codex_conversations() -> list:
             continue
 
         title = titles.get(sid) or snippet_title(first_user, f"Codex {p.stem[-12:]}")
-        mtime = p.stat().st_mtime
-        items.append({
+        item = {
             "id": f"codex:{p.stem}",
             "app": "codex",
             "appLabel": "Codex",
             "title": title,
             "project": Path(cwd).name if cwd else "Codex",
             "path": str(p),
-            "mtime": mtime,
-            "updated": iso_from_mtime(p),
-            "sizeKb": round(p.stat().st_size / 1024, 1),
-        })
+            "mtime": st.st_mtime,
+            "updated": iso_from_stat(st),
+            "sizeKb": round(st.st_size / 1024, 1),
+        }
+        fresh[path_str] = (sig, item)
+        items.append(item)
     return items
 
 
-def index_antigravity_conversations() -> list:
+def index_antigravity_conversations(old: dict = None, fresh: dict = None) -> list:
     items = []
+    old = old if old is not None else {}
+    fresh = fresh if fresh is not None else {}
     brain_dir = HOME / ".gemini" / "antigravity" / "brain"
     if not brain_dir.is_dir():
         return items
@@ -218,7 +255,18 @@ def index_antigravity_conversations() -> list:
         full_log = logs_dir / "transcript_full.jsonl"
         compact_log = logs_dir / "transcript.jsonl"
         target = full_log if full_log.is_file() else (compact_log if compact_log.is_file() else None)
-        if not target or target.stat().st_size < 40:
+        if not target:
+            continue
+        try:
+            st = target.stat()
+        except OSError:
+            continue
+        if st.st_size < 40:
+            continue
+        sig = (st.st_mtime_ns, st.st_size)
+        hit = cached_item(old, fresh, str(target), sig)
+        if hit:
+            items.append(hit)
             continue
 
         first_user = ""
@@ -240,29 +288,35 @@ def index_antigravity_conversations() -> list:
             continue
 
         title = snippet_title(first_user, f"Antigravity {conv_dir.name[:8]}")
-        mtime = target.stat().st_mtime
-        items.append({
+        item = {
             "id": f"antigravity:{conv_dir.name}",
             "app": "antigravity",
             "appLabel": "Antigravity",
             "title": title,
             "project": conv_dir.name[:8],
             "path": str(target),
-            "mtime": mtime,
-            "updated": iso_from_mtime(target),
-            "sizeKb": round(target.stat().st_size / 1024, 1),
-        })
+            "mtime": st.st_mtime,
+            "updated": iso_from_stat(st),
+            "sizeKb": round(st.st_size / 1024, 1),
+        }
+        fresh[str(target)] = (sig, item)
+        items.append(item)
     return items
 
 
-def list_all_conversations(app_filter: str = "all") -> list:
+def list_all_conversations(app_filter: str = "all", cache: dict = None) -> list:
     all_items = []
+    old = cache if cache is not None else {}
+    fresh = {}
     if app_filter in ("all", "claude"):
-        all_items.extend(index_claude_conversations())
+        all_items.extend(index_claude_conversations(old, fresh))
     if app_filter in ("all", "codex"):
-        all_items.extend(index_codex_conversations())
+        all_items.extend(index_codex_conversations(old, fresh))
     if app_filter in ("all", "antigravity"):
-        all_items.extend(index_antigravity_conversations())
+        all_items.extend(index_antigravity_conversations(old, fresh))
+    if cache is not None and app_filter == "all":
+        cache.clear()
+        cache.update(fresh)
     all_items.sort(key=lambda x: x["mtime"], reverse=True)
     return all_items
 
@@ -650,6 +704,7 @@ let allItems = [];
 let activeApp = 'all';
 let selectedId = null;
 let currentDetail = null;
+let selSeq = 0;
 
 const convList = document.getElementById('convList');
 const countLabel = document.getElementById('countLabel');
@@ -758,17 +813,26 @@ function setExportEnabled(enabled) {
 
 async function selectConversation(id) {
   selectedId = id;
+  const my = ++selSeq;
   renderList();
   setExportEnabled(false);
   viewer.innerHTML = '<div class="empty">Loading conversation...</div>';
   const params = new URLSearchParams({ id, tools: toolsChk.checked ? '1' : '0' });
-  const res = await fetch('/api/conversation?' + params.toString());
-  if (!res.ok) {
+  try {
+    const res = await fetch('/api/conversation?' + params.toString());
+    if (my !== selSeq) return;
+    if (!res.ok) {
+      viewer.innerHTML = '<div class="empty">Could not read conversation file.</div>';
+      return;
+    }
+    const detail = await res.json();
+    if (my !== selSeq) return;
+    currentDetail = detail;
+    renderViewer();
+  } catch (_) {
+    if (my !== selSeq) return;
     viewer.innerHTML = '<div class="empty">Could not read conversation file.</div>';
-    return;
   }
-  currentDetail = await res.json();
-  renderViewer();
 }
 
 function renderViewer() {
@@ -809,10 +873,14 @@ function exportUrl(fmt) {
 
 copyMdBtn.onclick = async () => {
   if (!selectedId) return;
-  const res = await fetch(exportUrl('md'));
-  const text = await res.text();
-  await navigator.clipboard.writeText(text);
-  copyMdBtn.textContent = 'Copied!';
+  try {
+    const res = await fetch(exportUrl('md'));
+    if (!res.ok) throw new Error('bad response');
+    await navigator.clipboard.writeText(await res.text());
+    copyMdBtn.textContent = 'Copied!';
+  } catch (_) {
+    copyMdBtn.textContent = 'Failed';
+  }
   setTimeout(() => copyMdBtn.textContent = 'Copy MD', 1400);
 };
 dlMdBtn.onclick = () => { if (selectedId) location.href = exportUrl('md') + '&download=1'; };
@@ -844,9 +912,14 @@ document.getElementById('refreshBtn').onclick = () => loadIndex(true);
 
 async function loadIndex(refresh = false) {
   countLabel.textContent = 'Scanning local folders...';
-  const res = await fetch('/api/list' + (refresh ? '?refresh=1' : ''));
-  allItems = await res.json();
-  renderList();
+  try {
+    const res = await fetch('/api/list' + (refresh ? '?refresh=1' : ''));
+    if (!res.ok) throw new Error('bad response');
+    allItems = await res.json();
+    renderList();
+  } catch (_) {
+    countLabel.textContent = 'Could not scan local folders.';
+  }
 }
 
 loadIndex();
@@ -861,13 +934,22 @@ class ExporterState:
         self.items = []
         self.by_id = {}
         self.lock = threading.Lock()
+        self.scan_lock = threading.Lock()
+        self.cache = {}
         self.refresh()
 
     def refresh(self):
-        with self.lock:
-            self.items = list_all_conversations("all")
-            self.by_id = {it["id"]: it for it in self.items}
+        # A scan already running? Hand back what we have instead of piling up a second one.
+        if not self.scan_lock.acquire(blocking=False):
             return self.items
+        try:
+            items = list_all_conversations("all", self.cache)
+            with self.lock:
+                self.items = items
+                self.by_id = {it["id"]: it for it in items}
+            return items
+        finally:
+            self.scan_lock.release()
 
 
 def make_handler(state: ExporterState):
@@ -881,11 +963,21 @@ def make_handler(state: ExporterState):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             if filename:
-                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                ascii_name = re.sub(r'["\\\x00-\x1f\x7f]', "", filename.encode("ascii", "ignore").decode()).strip() or "export"
+                self.send_header(
+                    "Content-Disposition",
+                    f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{urllib.parse.quote(filename, safe='')}",
+                )
             self.end_headers()
             self.wfile.write(data)
 
         def do_GET(self):
+            # Only answer to our own loopback name, so a rebound hostname cannot read the chats
+            port = self.server.server_address[1]
+            host = (self.headers.get("Host") or "").lower()
+            if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+                self.send_bytes(b"Forbidden", "text/plain", 403)
+                return
             parsed = urllib.parse.urlparse(self.path)
             qs = urllib.parse.parse_qs(parsed.query)
 
@@ -930,6 +1022,8 @@ def make_handler(state: ExporterState):
 
             if parsed.path == "/api/export-zip":
                 app_f = (qs.get("app") or ["all"])[0]
+                if app_f not in ("all", "claude", "codex", "antigravity"):
+                    app_f = "all"
                 q = (qs.get("q") or [""])[0].strip().lower()
                 include_tools = (qs.get("tools") or ["0"])[0] == "1"
                 fm = (qs.get("fm") or ["0"])[0] == "1"

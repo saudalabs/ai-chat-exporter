@@ -231,7 +231,7 @@
       credentials: 'include',
       headers,
     });
-    if (!res.ok) return null;
+    if (!res.ok) throw httpError(res.status);
     const data = await res.json();
     const messages = parseChatGptMapping(data, withThinking);
     return {
@@ -343,6 +343,32 @@
     return null;
   }
 
+  function httpError(status) {
+    const err = new Error(`HTTP ${status}`);
+    err.status = status;
+    return err;
+  }
+
+  // Keeps only the active branch of a Claude conversation tree.
+  function selectClaudeBranch(data) {
+    const raw = data && Array.isArray(data.chat_messages) ? data.chat_messages.filter(Boolean) : [];
+    const leaf = data && data.current_leaf_message_uuid;
+    if (!leaf) return raw;
+    const byId = new Map();
+    for (const m of raw) {
+      if (m.uuid) byId.set(m.uuid, m);
+    }
+    const chain = [];
+    const visited = new Set();
+    let cur = byId.get(leaf);
+    while (cur && !visited.has(cur.uuid)) {
+      visited.add(cur.uuid);
+      chain.push(cur);
+      cur = byId.get(cur.parent_message_uuid);
+    }
+    return chain.length ? chain.reverse() : raw;
+  }
+
   function getClaudeCurrentId() {
     const m = location.pathname.match(/\/chat\/([a-zA-Z0-9-]{8,})/);
     return m ? m[1] : null;
@@ -350,14 +376,14 @@
 
   async function fetchClaudeConversation(convId, withThinking = false) {
     const orgId = await getClaudeOrgId();
-    if (!orgId) return null;
+    if (!orgId) throw httpError(0);
     const res = await pageFetch(
       `https://claude.ai/api/organizations/${encodeURIComponent(orgId)}/chat_conversations/${encodeURIComponent(convId)}?tree=True&rendering_mode=messages`,
       { credentials: 'include' }
     );
-    if (!res.ok) return null;
+    if (!res.ok) throw httpError(res.status);
     const data = await res.json();
-    const rawMsgs = (data && data.chat_messages) || [];
+    const rawMsgs = selectClaudeBranch(data);
     const messages = [];
 
     for (const m of rawMsgs) {
@@ -1540,6 +1566,41 @@
     renderAllTab();
   }
 
+  // Fetches one chat for the batch, retrying rate limits, server errors and an expired ChatGPT token.
+  async function fetchBatchChat(platform, id) {
+    let tokenRetried = false;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return platform.id === 'chatgpt'
+          ? await fetchChatGptConversation(id, includeThinking)
+          : await fetchClaudeConversation(id, includeThinking);
+      } catch (err) {
+        const status = err && err.status;
+        if (status === 401 && platform.id === 'chatgpt' && !tokenRetried) {
+          tokenRetried = true;
+          chatgptAccessToken = null;
+          continue;
+        }
+        if ((status === 429 || status >= 500) && attempt < 2 && !batchStopRequested) {
+          await sleep(1500 * (attempt + 1));
+          if (batchStopRequested) throw Object.assign(new Error('stopped'), { stopped: true });
+          continue;
+        }
+        throw err;
+      }
+    }
+  }
+
+  function batchSummary(done, attempted, failed, empty) {
+    let text = `Exported ${done} of ${attempted}`;
+    if (failed.length) {
+      const shown = failed.slice(0, 5).map((t) => `"${String(t).slice(0, 40)}"`).join(', ');
+      text += `; ${failed.length} failed: ${shown}${failed.length > 5 ? ', ...' : ''}`;
+    }
+    if (empty.length) text += `; ${empty.length} empty`;
+    return text;
+  }
+
   async function runBatchExport(fmt) {
     if (isBatchExporting) return;
     const platform = detectPlatform();
@@ -1549,26 +1610,36 @@
     isBatchExporting = true;
     batchStopRequested = false;
     const exported = [];
+    const failed = [];
+    const empty = [];
+    let attempted = 0;
 
     try {
       for (let i = 0; i < chosen.length; i++) {
         if (batchStopRequested) break;
         const item = chosen[i];
+        attempted++;
         batchStatus = `Fetching ${i + 1} / ${chosen.length}: ${item.title.slice(0, 42)}...`;
         defaultHelpText();
         try {
-          const conv = platform.id === 'chatgpt'
-            ? await fetchChatGptConversation(item.id, includeThinking)
-            : await fetchClaudeConversation(item.id, includeThinking);
+          const conv = await fetchBatchChat(platform, item.id);
           if (conv && conv.messages && conv.messages.length > 0) {
             exported.push({ ...conv, project: item.project || 'General', platform: platform.name, exportedAt: new Date().toISOString() });
+          } else {
+            empty.push(item.title);
           }
-        } catch (_) {}
+        } catch (err) {
+          if (err && err.stopped) {
+            attempted--;
+            break;
+          }
+          failed.push(item.title);
+        }
         if (i + 1 < chosen.length) await sleep(420);
       }
 
       if (!exported.length) {
-        batchStatus = 'No messages could be fetched for the selected chats.';
+        batchStatus = `No messages could be fetched for the selected chats. ${batchSummary(0, attempted, failed, empty)}`;
         return;
       }
 
@@ -1606,7 +1677,7 @@
         downloadBlob(`${platform.id}-batch-${exported.length}-chats-${stamp}.md`, md, 'text/markdown;charset=utf-8');
       }
 
-      batchStatus = `Exported ${exported.length} conversation${exported.length === 1 ? '' : 's'} to .${fmt}!`;
+      batchStatus = `${batchSummary(exported.length, attempted, failed, empty)} (.${fmt})`;
     } finally {
       isBatchExporting = false;
       batchStopRequested = false;
@@ -1822,7 +1893,10 @@
     const tabs = el('div', 'ai-ce-tabs');
     tabCurrentBtn = el('button', 'ai-ce-tab active', 'Current Chat');
     tabCurrentBtn.type = 'button';
-    tabCurrentBtn.onclick = () => switchTab('current');
+    tabCurrentBtn.onclick = () => {
+      switchTab('current');
+      if (!isLoadingCurrent && (!convData || convData.url !== location.href)) loadCurrentChat();
+    };
 
     tabAllBtn = el('button', 'ai-ce-tab ai-ce-tab-batch', '☰ All Chats (Batch)');
     tabAllBtn.type = 'button';
@@ -1881,6 +1955,8 @@
   }
 
   function mountHeaderExportButton() {
+    const existing = document.getElementById('ai-ce-header-btn');
+    if (existing && existing.isConnected && existing.getClientRects().length > 0) return true;
     const platform = detectPlatform();
     let anchorParent = null;
     let insertBeforeNode = null;
@@ -1948,8 +2024,15 @@
   function injectIntoOpenContextMenus() {
     document.querySelectorAll('[role="menu"]').forEach((menu) => {
       if (menu.querySelector('.ai-ce-menu-item')) return;
-      const txt = (menu.textContent || '').toLowerCase();
-      if (!/(share|rename|archive|delete|pin|compartilhar|renomear|arquivar|excluir|fixar)/i.test(txt)) return;
+      // Menus opened from the sidebar chat list belong to another chat, not the open one
+      const triggerId = menu.getAttribute('aria-labelledby');
+      const trigger = triggerId ? document.getElementById(triggerId) : null;
+      if (trigger && trigger.closest('nav, aside')) return;
+      const rows = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+      const looksRight = rows.length
+        ? rows.some((r) => /\b(share|rename|archive|delete|pin|compartilhar|renomear|arquivar|excluir|fixar)\b/i.test(r.textContent || ''))
+        : /(share|rename|archive|delete|pin|compartilhar|renomear|arquivar|excluir|fixar)/i.test(menu.textContent || '');
+      if (!looksRight) return;
       const item = el('button', 'ai-ce-menu-item');
       item.type = 'button';
       item.setAttribute('role', 'menuitem');
@@ -1965,6 +2048,7 @@
   }
 
   function syncPlacement() {
+    if (document.hidden) return;
     const headerOk = mountHeaderExportButton();
     const sidebarOk = mountClaudeSidebarButton();
     if (launcher) {
