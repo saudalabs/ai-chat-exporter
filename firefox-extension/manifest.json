@@ -1,0 +1,32 @@
+{
+  "manifest_version": 2,
+  "name": "AI Chat Exporter – ChatGPT, Claude & Gemini",
+  "version": "1.0.0",
+  "description": "Export ChatGPT, Claude, and Gemini conversations to clean Markdown, TXT, JSON, or printable HTML. Search messages & copy fast. 100% local & free.",
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{0c8b3445-b77a-41ce-b4ba-d278a5739eac}",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
+}

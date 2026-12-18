@@ -1,0 +1,6 @@
+*.zip
+*.xpi
+.DS_Store
+Thumbs.db
+exports/
+__pycache__/
