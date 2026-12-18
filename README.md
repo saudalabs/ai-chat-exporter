@@ -1,0 +1,53 @@
+# AI Conversation Exporter (Firefox Extension + Local Windows App)
+
+![Privacy: 100% Local](https://img.shields.io/badge/privacy-100%25%20local-2ea44f)
+![Data Collection: None](https://img.shields.io/badge/data%20collection-none-blue)
+![Firefox 140+](https://img.shields.io/badge/firefox-140%2B-FF7139)
+![Python Stdlib](https://img.shields.io/badge/windows%20app-python%20stdlib-3776AB)
+![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
+
+Export and back up your AI conversations — **both from the browser** (ChatGPT, Claude, Gemini, Grok & Perplexity) **and from local Windows coding agents** (Claude Code, Antigravity & Codex) — 100% locally with zero tracking and zero dependencies.
+
+![AI Chat Exporter Preview](docs/screenshot-1-main.png)
+
+## 1. Firefox Extension (`firefox-extension/`)
+
+Supports **ChatGPT**, **Claude**, **Gemini**, **Grok** (`grok.com` & `x.com/i/grok`), and **Perplexity**.
+
+- **Compact 2-tab interface**:
+  - **Current Chat**: preview, search, filter User/AI roles, toggle YAML frontmatter, copy or download clean `.md`, `.txt`, `.json`, or standalone printable `.html` (`Ctrl+P` to PDF).
+  - **All Chats (Batch)**: list and search all your **ChatGPT** and **Claude** conversations in one tab, select multiple (or all), and batch-export them in one shot — no opening chats one by one!
+- **Natural placement**: high-contrast **Export Chat** button next to Share in the top-right header, automatic **Export Chat** entry inside `...` menus, **Export All Chats** in Claude's left sidebar, and 1-click access from the Firefox toolbar icon.
+- **Clean Markdown conversion**: preserves fenced code blocks with language tags, headings, lists, blockquotes, links, and tables.
+
+### Load Locally in Firefox
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…** and select `firefox-extension/manifest.json`.
+
+## 2. Local Windows Exporter (`local-windows/`)
+
+Zero-dependency Python 3 app (standard library only) that indexes and exports local transcripts from:
+
+- **Claude Code** (`%USERPROFILE%\.claude\projects\*\*.jsonl`)
+- **Antigravity** (`%USERPROFILE%\.gemini\antigravity\brain\*\.system_generated\logs\transcript*.jsonl`)
+- **Codex** (`%USERPROFILE%\.codex\sessions\**\*.jsonl`)
+
+### Usage
+
+- **Local Web Dashboard** (`127.0.0.1:8765`): double-click `local-windows/run.bat` or run `py local-windows/ai_exporter.py`. Filter by app, search, preview, toggle thinking/tool calls, and export single chats (`.md`, `.txt`, `.json`, `.html`) or a **Filtered ZIP**.
+- **CLI Mode**:
+  ```powershell
+  py local-windows/ai_exporter.py --list
+  py local-windows/ai_exporter.py --export-all --app all --format md --out exports
+  ```
+
+## Privacy & Security
+
+- 100% local execution — nothing is sent to external servers (`data_collection_permissions: { required: ["none"] }`).
+- Zero `innerHTML` in the extension; zero third-party packages in the Windows app.
+
+## Support
+
+Built by **SaudaLabs** — 100% free & open source.
+If it saved you time or you'd like to request a tweak: [☕ Support on Ko-fi](https://ko-fi.com/saudalabs)
