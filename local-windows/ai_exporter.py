@@ -26,16 +26,19 @@ KOFI_URL = "https://ko-fi.com/saudalabs"
 HOME = Path(os.path.expanduser("~"))
 
 
+# Turns a title into something Windows will accept as a file name (it is picky about : and ? and friends).
 def safe_filename(name: str, fallback: str = "conversation") -> str:
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", str(name or "")).strip()
     cleaned = re.sub(r"\s+", " ", cleaned)[:80].strip(" .")
     return cleaned or fallback
 
 
+# Formats a file's modification time as 'YYYY-MM-DD HH:MM'.
 def iso_from_stat(st) -> str:
     return datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M")
 
 
+# Antigravity wraps the real request in <USER_REQUEST> tags; keep only what the human typed.
 def strip_xml_wrapper(text: str) -> str:
     if not text:
         return ""
@@ -45,6 +48,7 @@ def strip_xml_wrapper(text: str) -> str:
     return text.strip()
 
 
+# Codex stuffs setup text into the first 'user' messages. Not something you wrote, so we skip it.
 def is_codex_boilerplate(text: str) -> bool:
     t = (text or "").lstrip()
     prefixes = (
@@ -57,6 +61,7 @@ def is_codex_boilerplate(text: str) -> bool:
     return any(t.startswith(p) for p in prefixes)
 
 
+# Makes a title out of the first message: one line, 78 characters, an ellipsis if we had to cut.
 def snippet_title(text: str, fallback: str) -> str:
     clean = re.sub(r"\s+", " ", strip_xml_wrapper(text or "")).strip()
     if not clean:
@@ -65,6 +70,7 @@ def snippet_title(text: str, fallback: str) -> str:
 
 
 # ---------- Codex Session Index (Friendly Titles) ----------
+# Codex keeps friendly thread names in a separate index file; read them so lists show names, not ids.
 def load_codex_titles() -> dict:
     titles = {}
     idx_path = HOME / ".codex" / "session_index.jsonl"
@@ -89,7 +95,10 @@ def load_codex_titles() -> dict:
     return titles
 
 
+# The indexers only read the top of each file (title, folder, first message), which keeps a scan of hundreds of chats quick.
+# Results are cached by file (mtime + size), so Refresh only re-reads what actually changed.
 # ---------- Fast Metadata Indexers ----------
+# Returns the item indexed last time if the file is untouched, so we skip re-reading it.
 def cached_item(old: dict, fresh: dict, key: str, sig: tuple):
     """Returns the item indexed last time when the file has not changed (same mtime and size)."""
     hit = old.get(key)
@@ -99,6 +108,7 @@ def cached_item(old: dict, fresh: dict, key: str, sig: tuple):
     return None
 
 
+# Claude Code: one .jsonl per session under ~/.claude/projects. Sub-agent logs (agent-*) are skipped.
 def index_claude_conversations(old: dict = None, fresh: dict = None) -> list:
     items = []
     old = old if old is not None else {}
@@ -171,6 +181,7 @@ def index_claude_conversations(old: dict = None, fresh: dict = None) -> list:
     return items
 
 
+# Codex: sessions live in dated folders; the title comes from the index file or the first real user message.
 def index_codex_conversations(old: dict = None, fresh: dict = None) -> list:
     items = []
     old = old if old is not None else {}
@@ -241,6 +252,7 @@ def index_codex_conversations(old: dict = None, fresh: dict = None) -> list:
     return items
 
 
+# Antigravity: one folder per conversation, with a full transcript when available and a compact one otherwise.
 def index_antigravity_conversations(old: dict = None, fresh: dict = None) -> list:
     items = []
     old = old if old is not None else {}
@@ -304,6 +316,7 @@ def index_antigravity_conversations(old: dict = None, fresh: dict = None) -> lis
     return items
 
 
+# Runs the indexers, newest first. Pass a cache dict to make repeat scans cheap.
 def list_all_conversations(app_filter: str = "all", cache: dict = None) -> list:
     all_items = []
     old = cache if cache is not None else {}
@@ -322,6 +335,7 @@ def list_all_conversations(app_filter: str = "all", cache: dict = None) -> list:
 
 
 # ---------- Full Conversation Parsers ----------
+# Reads a whole Claude Code log. Tool calls and thinking are only included when asked; consecutive assistant chunks are merged.
 def parse_claude_file(path: Path, include_tools: bool = False) -> list:
     messages = []
     with path.open("r", encoding="utf-8", errors="replace") as f:
@@ -375,6 +389,7 @@ def parse_claude_file(path: Path, include_tools: bool = False) -> list:
     return messages
 
 
+# Reads a whole Codex log, optionally with tool calls and their output.
 def parse_codex_file(path: Path, include_tools: bool = False) -> list:
     messages = []
     with path.open("r", encoding="utf-8", errors="replace") as f:
@@ -426,6 +441,7 @@ def parse_codex_file(path: Path, include_tools: bool = False) -> list:
     return messages
 
 
+# Reads a whole Antigravity transcript: user inputs and planner responses.
 def parse_antigravity_file(path: Path, include_tools: bool = False) -> list:
     messages = []
     with path.open("r", encoding="utf-8", errors="replace") as f:
@@ -461,6 +477,7 @@ def parse_antigravity_file(path: Path, include_tools: bool = False) -> list:
     return messages
 
 
+# Picks the right parser for the item and returns the item plus its messages.
 def load_conversation_detail(item: dict, include_tools: bool = False) -> dict:
     p = Path(item["path"])
     if item["app"] == "claude":
@@ -473,6 +490,7 @@ def load_conversation_detail(item: dict, include_tools: bool = False) -> dict:
 
 
 # ---------- Formatters ----------
+# Exporters. The English labels (User, Project, Updated...) are part of the file format on purpose.
 def render_markdown(conv: dict, frontmatter: bool = False) -> str:
     lines = []
     if frontmatter:
@@ -509,6 +527,7 @@ def render_markdown(conv: dict, frontmatter: bool = False) -> str:
     return "\n".join(lines)
 
 
+# Plain text: [ROLE (time)] headings and dashed separators.
 def render_txt(conv: dict) -> str:
     lines = [
         f'{conv["title"]} [{conv["appLabel"]}]',
@@ -527,11 +546,13 @@ def render_txt(conv: dict) -> str:
     return "\n".join(lines)
 
 
+# JSON export. The local file path is left out: it is nobody's business but ours.
 def render_json(conv: dict) -> str:
     out = {k: v for k, v in conv.items() if k != "path"}
     return json.dumps(out, ensure_ascii=False, indent=2)
 
 
+# A standalone HTML page; open it and press Ctrl+P for a PDF.
 def render_html(conv: dict) -> str:
     blocks = []
     for m in conv["messages"]:
@@ -570,6 +591,7 @@ def render_html(conv: dict) -> str:
 </html>"""
 
 
+# Maps a format name to (content, MIME type, extension). Unknown formats quietly become Markdown.
 def format_export(conv: dict, fmt: str, frontmatter: bool = False):
     fmt = fmt.lower()
     if fmt == "txt":
@@ -582,6 +604,8 @@ def format_export(conv: dict, fmt: str, frontmatter: bool = False):
 
 
 # ---------- Local Web Dashboard HTML ----------
+# The whole web page, in one string, so the app stays a single file with no dependencies.
+# It is plain HTML + JS, translated by the small en/pt dictionary near the top of its script.
 DASHBOARD_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
@@ -705,6 +729,7 @@ DASHBOARD_HTML = r"""<!doctype html>
   </footer>
 
 <script>
+// The page's state lives in a handful of globals. No framework was harmed in the making of this dashboard.
 let allItems = [];
 let activeApp = 'all';
 let selectedId = null;
@@ -712,6 +737,7 @@ let currentDetail = null;
 let selSeq = 0;
 
 // ---------- Tiny in-page dictionary (en / pt) ----------
+// The dictionary. Add a language by adding a block here; tr() falls back to English for missing keys.
 const I18N = {
   en: {
     tag_private: '100% Offline & Private',
@@ -808,6 +834,7 @@ let lang = localStorage.getItem('ai_exporter_lang') || ((navigator.language || '
 let indexState = 'scanning';
 let viewerKey = 'viewer_initial';
 
+// Looks up a text and fills {1}, {2}... with the extra arguments.
 function tr(key, ...args) {
   const text = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
   return text.replace(/\{(\d+)\}/g, (_, i) => (args[i - 1] === undefined ? '' : args[i - 1]));
@@ -828,6 +855,7 @@ const zipBtn = document.getElementById('zipBtn');
 const helpTitle = document.getElementById('helpTitle');
 const helpBody = document.getElementById('helpBody');
 
+// Text for the help bar: what each export button would produce right now.
 function getFormatHelp(kind) {
   const msgCount = currentDetail && currentDetail.messages ? currentDetail.messages.length : 0;
   const toolsNote = toolsChk.checked ? tr('tools_on') : tr('tools_off');
@@ -852,6 +880,7 @@ function getFormatHelp(kind) {
   };
 }
 
+// Shows a one-line message in the viewer, remembering which one so a language switch can redraw it.
 function setViewerMessage(key) {
   viewerKey = key;
   viewer.replaceChildren();
@@ -861,6 +890,7 @@ function setViewerMessage(key) {
   viewer.appendChild(box);
 }
 
+// The little 'N conversations' label, or the scanning / error state.
 function renderCount() {
   if (indexState === 'scanning') countLabel.textContent = tr('count_scanning');
   else if (indexState === 'error') countLabel.textContent = tr('count_error');
@@ -879,6 +909,7 @@ function showHelp(kind) {
   btn.addEventListener('mouseleave', () => showHelp(null));
 });
 
+// Applies the app tab and the search box to the list.
 function filteredItems() {
   const q = searchInput.value.trim().toLowerCase();
   return allItems.filter(it => {
@@ -888,6 +919,7 @@ function filteredItems() {
   });
 }
 
+// Draws the sidebar list (the first 300 matches; your browser will thank us).
 function renderList() {
   const items = filteredItems();
   indexState = 'done';
@@ -922,6 +954,7 @@ function setExportEnabled(enabled) {
   [copyMdBtn, dlMdBtn, dlTxtBtn, dlJsonBtn, dlHtmlBtn].forEach(b => b.disabled = !enabled);
 }
 
+// Loads one conversation. The sequence number drops answers from older clicks that arrive late.
 async function selectConversation(id) {
   selectedId = id;
   const my = ++selSeq;
@@ -946,6 +979,7 @@ async function selectConversation(id) {
   }
 }
 
+// Draws the messages of the selected conversation.
 function renderViewer() {
   if (!currentDetail) return;
   viewer.replaceChildren();
@@ -973,6 +1007,7 @@ function renderViewer() {
   showHelp(null);
 }
 
+// Builds the /api/export URL for a format with the current options.
 function exportUrl(fmt) {
   const params = new URLSearchParams({
     id: selectedId,
@@ -1022,6 +1057,7 @@ searchInput.oninput = renderList;
 toolsChk.onchange = () => { if (selectedId) selectConversation(selectedId); };
 document.getElementById('refreshBtn').onclick = () => loadIndex(true);
 
+// Asks the server for the conversation list (refresh=1 forces a re-scan).
 async function loadIndex(refresh = false) {
   indexState = 'scanning';
   renderCount();
@@ -1065,6 +1101,7 @@ loadIndex();
 """
 
 
+# Holds the conversation index in memory. Refreshing is guarded: a second request during a scan gets the current list instead of starting another scan.
 class ExporterState:
     def __init__(self):
         self.items = []
@@ -1088,11 +1125,13 @@ class ExporterState:
             self.scan_lock.release()
 
 
+# Builds the HTTP handler. Everything here is read-only and answers only to 127.0.0.1 / localhost.
 def make_handler(state: ExporterState):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             pass
 
+        # Sends a response. File names go out in two forms: a plain ASCII one for old clients and a UTF-8 one for the rest.
         def send_bytes(self, data: bytes, content_type: str, status: int = 200, filename: str = ""):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
@@ -1194,6 +1233,7 @@ def make_handler(state: ExporterState):
     return Handler
 
 
+# Command-line mode: list conversations or export them all to a folder, no browser involved.
 def run_cli(args):
     items = list_all_conversations(args.app)
     if args.list:
@@ -1220,6 +1260,7 @@ def run_cli(args):
         return
 
 
+# Entry point: CLI options, or the local dashboard on 127.0.0.1 (opened in your browser unless told otherwise).
 def main():
     parser = argparse.ArgumentParser(
         description="SaudaLabs Local AI Conversation Exporter (Claude Code, Antigravity, Codex)"
@@ -1255,5 +1296,6 @@ def main():
         server.server_close()
 
 
+# If you read this far, congratulations: you have seen every line of this app, which is more than most of its users will.
 if __name__ == "__main__":
     main()

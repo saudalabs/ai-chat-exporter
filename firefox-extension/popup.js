@@ -1,3 +1,5 @@
+// Toolbar popup: translates its own text, then asks the active tab to open the export dialog.
+// If the tab isn't a supported chat site, the popup simply stays open and shows its tips.
 (() => {
   'use strict';
   const api = typeof browser !== 'undefined' ? browser : chrome;

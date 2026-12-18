@@ -1,11 +1,16 @@
+// AI Chat Exporter: the content script that lives inside ChatGPT, Claude, Gemini, Grok and Perplexity.
+// It reads the open conversation (from the site's own session API when possible, from the DOM when not),
+// shows a small export dialog, and saves files locally. Nothing ever leaves your browser.
 (() => {
   'use strict';
 
+  // The script can be injected twice (SPA navigation, reloads). Two of us on one page would be rude.
   if (window.__AI_CHAT_EXPORTER_LOADED__) return;
   window.__AI_CHAT_EXPORTER_LOADED__ = true;
 
   const KOFI_URL = 'https://ko-fi.com/saudalabs';
 
+  // Preference names kept in the page's localStorage (so they survive a reload, not a reinstall).
   const STORAGE_KEYS = {
     btnHidden: 'ai_ce_btn_hidden',
     kofiDismissed: 'ai_ce_kofi_dismissed',
@@ -13,12 +18,13 @@
     includeThinking: 'ai_ce_include_thinking',
   };
 
-  // In Firefox content scripts, content.fetch runs with the page's origin and cookies
+  // Firefox quirk: a content script's plain fetch carries the extension's origin; content.fetch borrows the page's.
   const pageFetch = (typeof content !== 'undefined' && content.fetch)
     ? content.fetch.bind(content)
     : fetch;
 
   // Translation helper: looks the text up in _locales, falling back to the key itself.
+  // Everything the user can read goes through t(), so the same code speaks English and Brazilian Portuguese.
   const i18nApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
 
   function t(key, ...values) {
@@ -29,6 +35,7 @@
     return key;
   }
 
+  // Browser UI language, used for dates and number grouping.
   function uiLocale() {
     try {
       return i18nApi.i18n.getUILanguage() || 'en-US';
@@ -37,8 +44,10 @@
     }
   }
 
+  // Politeness between requests: we ask the server nicely, not 500 times a second.
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // localStorage can throw (private mode, blocked storage), so every access is wrapped. Prefs are stored as '1' / '0'.
   function readPref(key, fallback = false) {
     try {
       const v = localStorage.getItem(key);
@@ -55,6 +64,7 @@
     } catch (_) {}
   }
 
+  // Lowercase and strip accents so searching 'acai' finds 'açaí'.
   function normalizeSearch(str) {
     return (str || '')
       .toLowerCase()
@@ -62,6 +72,7 @@
       .replace(/[\u0300-\u036f]/g, '');
   }
 
+  // Removes characters Windows refuses in file names and caps the length. Nobody needs a 300-character title.
   function safeFilename(str) {
     const cleaned = String(str || 'ai-conversation')
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ')
@@ -71,6 +82,7 @@
     return cleaned || 'ai-conversation';
   }
 
+  // Minimal escaping for the printable HTML export.
   function escapeHtml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -79,6 +91,7 @@
       .replace(/"/g, '&quot;');
   }
 
+  // Accepts seconds, milliseconds or ISO strings (the APIs cannot agree) and returns a short local date.
   function formatShortDate(val) {
     if (!val) return '';
     const d = typeof val === 'number'
@@ -88,6 +101,7 @@
     return d.toLocaleDateString(uiLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
+  // Modern clipboard API first; the old hidden-textarea trick as a fallback for stricter pages.
   async function copyToClipboard(text) {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -112,6 +126,7 @@
     }
   }
 
+  // Saves text as a file via a temporary link. The URL is released a moment later, once the download has started.
   function downloadBlob(filename, contentStr, mimeType) {
     const blob = new Blob([contentStr], { type: mimeType });
     const url = URL.createObjectURL(blob);
@@ -124,6 +139,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
+  // Tiny DOM builder. textContent only, never innerHTML, so chat text can't inject markup.
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -132,6 +148,7 @@
   }
 
   // ---------- Platform Detection ----------
+  // Works out which site we are on. Colors are the badge colors; supportsBatchApi says whether we can list chats via API.
   function detectPlatform() {
     const host = location.hostname.toLowerCase();
     if (host.includes('chatgpt.com') || host.includes('chat.openai.com')) {
@@ -153,9 +170,11 @@
   }
 
   // ---------- Same-Origin Local Session APIs (ChatGPT & Claude) ----------
+  // The same-origin session APIs: we ask the site for the data it already shows you, using your own login.
   let chatgptAccessToken = null;
   let claudeOrgId = null;
 
+  // ChatGPT wants a bearer token; the session endpoint hands one out (cached until a 401 says otherwise).
   async function getChatGptToken() {
     if (chatgptAccessToken) return chatgptAccessToken;
     try {
@@ -176,6 +195,7 @@
     return m ? m[1] : null;
   }
 
+  // ChatGPT stores a conversation as a tree of nodes. We follow the active branch from the last node back to the root, then flip it.
   function parseChatGptMapping(data, withThinking = false) {
     const mapping = data && data.mapping;
     if (!mapping || typeof mapping !== 'object') return [];
@@ -243,6 +263,7 @@
     return messages;
   }
 
+  // Fetches one ChatGPT conversation. Throws on HTTP errors so callers can retry or report them.
   async function fetchChatGptConversation(convId, withThinking = false) {
     const token = await getChatGptToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
@@ -261,6 +282,7 @@
     };
   }
 
+  // Collects chats from three places: the plain history, the Projects sidebar, and links visible on screen as a safety net.
   async function listChatGptConversations(offset = 0, limit = 50) {
     const token = await getChatGptToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
@@ -348,6 +370,7 @@
     return items;
   }
 
+  // Claude scopes every request by organization, so we look up the first one once and remember it.
   async function getClaudeOrgId() {
     if (claudeOrgId) return claudeOrgId;
     try {
@@ -362,6 +385,7 @@
     return null;
   }
 
+  // An Error that carries the HTTP status, so retry logic can tell 'try again later' from 'give up'.
   function httpError(status) {
     const err = new Error(`HTTP ${status}`);
     err.status = status;
@@ -369,6 +393,7 @@
   }
 
   // Keeps only the active branch of a Claude conversation tree.
+  // The Claude endpoint returns every branch; walk the active one back from the current leaf (edited or retried turns would otherwise show up twice).
   function selectClaudeBranch(data) {
     const raw = data && Array.isArray(data.chat_messages) ? data.chat_messages.filter(Boolean) : [];
     const leaf = data && data.current_leaf_message_uuid;
@@ -393,6 +418,7 @@
     return m ? m[1] : null;
   }
 
+  // Fetches one Claude conversation and flattens it into {role, markdown, plain} messages.
   async function fetchClaudeConversation(convId, withThinking = false) {
     const orgId = await getClaudeOrgId();
     if (!orgId) throw httpError(0);
@@ -444,6 +470,7 @@
     };
   }
 
+  // Lists Claude chats and tags them with their project name when there is one.
   async function listClaudeConversations() {
     const orgId = await getClaudeOrgId();
     if (!orgId) return [];
@@ -486,6 +513,7 @@
   }
 
   // ---------- Clean DOM-to-Markdown Converter ----------
+  // Guesses a code block's language from its class name or the little label above it.
   function extractCodeLanguage(preEl) {
     const code = preEl.querySelector('code');
     if (code) {
@@ -502,6 +530,7 @@
     return '';
   }
 
+  // Last-resort converter from page HTML to Markdown, for sites with no API we can use. It handles the common cases and politely ignores the rest.
   function domToMarkdown(root) {
     if (!root) return '';
 
@@ -616,6 +645,7 @@
       .trim();
   }
 
+  // Puts nodes in the order they appear on the page.
   function sortByDocumentOrder(nodes) {
     return nodes.slice().sort((a, b) => {
       if (a === b) return 0;
@@ -624,11 +654,13 @@
     });
   }
 
+  // Drops nodes nested inside other matches, so a message isn't exported twice.
   function filterTopLevel(arr) {
     return arr.filter((n) => !arr.some((other) => other !== n && other.contains(n)));
   }
 
   // ---------- DOM Fallback Extractors ----------
+  // DOM fallbacks. Site markup changes without warning, so each extractor tries several selectors, newest first.
   function extractChatGptDom() {
     const title = (document.title || 'ChatGPT Conversation').replace(/\s*[-|]\s*ChatGPT\s*$/i, '').trim();
     const messages = [];
@@ -680,6 +712,7 @@
     return { title: title || 'ChatGPT Conversation', messages };
   }
 
+  // Claude from the page: user and assistant nodes merged back into reading order.
   function extractClaudeDom() {
     const title = (document.title || 'Claude Conversation').replace(/\s*[-|]\s*Claude\s*$/i, '').trim();
     const userNodes = filterTopLevel(Array.from(document.querySelectorAll('[data-testid="user-message"]')));
@@ -712,6 +745,7 @@
     return { title: title || 'Claude Conversation', messages };
   }
 
+  // Gemini uses custom elements (user-query, model-response); we read those.
   function extractGeminiDom() {
     const titleEl = document.querySelector('.conversation-title, [data-test-id="conversation-title"]');
     const title = (
@@ -742,6 +776,7 @@
     return { title: title || 'Gemini Conversation', messages };
   }
 
+  // Grok has the vaguest markup of the bunch, so roles are guessed from classes and, as a last resort, from alternation.
   function extractGrokDom() {
     const title = (document.title || 'Grok Conversation').replace(/\s*[-|/]\s*(Grok|X)\s*$/i, '').trim();
     const bubbles = filterTopLevel(Array.from(document.querySelectorAll('.message-bubble, [data-testid="message"], [class*="response-content-markdown"]')));
@@ -760,6 +795,7 @@
     return { title: title || 'Grok Conversation', messages };
   }
 
+  // Perplexity threads: questions are headings, answers are prose blocks.
   function extractPerplexityDom() {
     const title = (document.title || 'Perplexity Thread').replace(/\s*[-|]\s*Perplexity\s*$/i, '').trim();
     const qNodes = filterTopLevel(Array.from(document.querySelectorAll('h1, [class*="query"], [data-testid="query-text"]')));
@@ -779,6 +815,7 @@
     return { title: title || 'Perplexity Thread', messages };
   }
 
+  // Reads the open chat: session API first (it sees the whole chat, even parts the page hasn't rendered), DOM second.
   async function extractCurrentConversation() {
     const platform = detectPlatform();
     let res = null;
@@ -828,6 +865,7 @@
   }
 
   // ---------- Formatters (MD / TXT / JSON / Printable HTML + Batch) ----------
+  // Formatters. English labels in the files are deliberate: they are file formats, and existing exports should keep matching.
   function formatMarkdownExport(conv, msgs, withFrontmatter) {
     const lines = [];
     if (withFrontmatter) {
@@ -846,6 +884,7 @@
     return lines.join('\n');
   }
 
+  // Plain text with [USER] / [PLATFORM] headings.
   function formatPlainExport(conv, msgs) {
     const blocks = [
       `${conv.title} (${conv.platform.name})`,
@@ -860,6 +899,7 @@
     return blocks.join('\n');
   }
 
+  // JSON with a stable shape: only these keys, so scripts that read old exports keep working.
   function formatJsonExport(conv, msgs) {
     return JSON.stringify(
       {
@@ -875,6 +915,7 @@
     );
   }
 
+  // A self-contained HTML page. Press Ctrl+P and the browser does the PDF part for you.
   function formatHtmlExport(conv, msgs) {
     const itemsHtml = msgs
       .map((m) => {
@@ -905,6 +946,7 @@
   }
 
   // ---------- Scoped Styles (Compact & Clean) ----------
+  // All CSS lives here and is injected once. Class names are prefixed ai-ce- so we don't fight the host site's styles (we would lose).
   const STYLES = `
     .ai-ce-header-btn {
       appearance: none;
@@ -1216,6 +1258,7 @@
     .ai-ce-footer-mini a { color: #1d8ec2; text-decoration: none; font-weight: 600; }
   `;
 
+  // Adds the stylesheet to the page once.
   function injectStyles() {
     if (document.getElementById('ai-ce-styles')) return;
     const style = document.createElement('style');
@@ -1225,6 +1268,7 @@
   }
 
   // ---------- App State ----------
+  // App state: plain variables, no framework. Render functions read these and redraw.
   let activeTab = 'current'; // 'current' | 'all'
   let convData = null;
   let isLoadingCurrent = false;
@@ -1259,6 +1303,7 @@
   let bodyArea = null;
   let footerArea = null;
 
+  // The thin help strip under the toolbar: a bold title and a one-line explanation.
   function setHelp(title, body) {
     if (!helpStrip) return;
     helpStrip.replaceChildren();
@@ -1270,6 +1315,7 @@
     helpStrip.appendChild(span);
   }
 
+  // What the help strip says when nothing is hovered: counts for the current tab.
   function defaultHelpText() {
     if (activeTab === 'all') {
       const n = selectedChatIds.size;
@@ -1287,6 +1333,7 @@
     );
   }
 
+  // Applies the role checkboxes and the search box to the loaded messages.
   function getFilteredMessages() {
     if (!convData) return [];
     const q = normalizeSearch(searchQuery.trim());
@@ -1298,6 +1345,7 @@
     });
   }
 
+  // The floating pill shown when the native placement can't find a spot. It can collapse into a small edge tab.
   function renderLauncher() {
     if (!launcher) return;
     launcher.replaceChildren();
@@ -1330,6 +1378,7 @@
     launcher.appendChild(pill);
   }
 
+  // Ko-fi card until dismissed, a quiet one-line footer afterwards.
   function renderFooter() {
     if (!footerArea) return;
     footerArea.replaceChildren();
@@ -1365,12 +1414,14 @@
     }
   }
 
+  // Briefly swaps a button's label (Saved, Copied...) and puts it back.
   function flashButton(btn, label) {
     const orig = btn.textContent;
     btn.textContent = label;
     setTimeout(() => { btn.textContent = orig; }, 1300);
   }
 
+  // Builds the toolbar of the 'Current Chat' tab; the message list is drawn by renderCurrentMessages.
   function renderCurrentTab() {
     controlsBar.replaceChildren();
     bodyArea.replaceChildren();
@@ -1454,6 +1505,7 @@
     renderCurrentMessages();
   }
 
+  // Draws the message cards, or an explanation of why there are none.
   function renderCurrentMessages() {
     if (activeTab !== 'current') return;
     bodyArea.replaceChildren();
@@ -1503,6 +1555,7 @@
   }
 
   // ---------- Tab 2: All Chats (Search & Batch Export in 1 Tab!) ----------
+  // Fills the 'All Chats' tab: by API on ChatGPT and Claude, by scanning sidebar links elsewhere.
   async function loadAllChatsList(append = false) {
     const platform = detectPlatform();
     if (!platform.supportsBatchApi) {
@@ -1556,6 +1609,7 @@
     }
   }
 
+  // Chat list after the project filter and the search box.
   function getFilteredChats() {
     const q = normalizeSearch(batchSearch.trim());
     return allChats.filter((c) => {
@@ -1565,6 +1619,7 @@
     });
   }
 
+  // Selects the N newest chats; on ChatGPT it pages in more history first if you asked for more than is loaded.
   async function selectLatestN(n) {
     const platform = detectPlatform();
     const target = Math.max(1, parseInt(n, 10) || 20);
@@ -1586,6 +1641,7 @@
   }
 
   // Fetches one chat for the batch, retrying rate limits, server errors and an expired ChatGPT token.
+  // Fetches one chat for a batch, retrying rate limits, server errors and an expired ChatGPT token, and giving up quietly when Stop is pressed.
   async function fetchBatchChat(platform, id) {
     let tokenRetried = false;
     for (let attempt = 0; ; attempt++) {
@@ -1610,6 +1666,7 @@
     }
   }
 
+  // One line that tells the truth: how many were exported, which failed, how many were empty.
   function batchSummary(done, attempted, failed, empty) {
     let text = t('ai_batch_summary_done', done, attempted);
     if (failed.length) {
@@ -1620,6 +1677,7 @@
     return text;
   }
 
+  // Fetches the checked chats one by one (with a short pause), then bundles them into one MD, TXT or JSON file.
   async function runBatchExport(fmt) {
     if (isBatchExporting) return;
     const platform = detectPlatform();
@@ -1704,6 +1762,7 @@
     }
   }
 
+  // Toolbar of the 'All Chats' tab: search, project filter, Latest N, selection and export buttons.
   function renderAllTab() {
     controlsBar.replaceChildren();
     const platform = detectPlatform();
@@ -1812,6 +1871,7 @@
     renderAllChatsList();
   }
 
+  // Draws the clickable chat rows.
   function renderAllChatsList() {
     if (activeTab !== 'all') return;
     bodyArea.replaceChildren();
@@ -1868,6 +1928,7 @@
     bodyArea.appendChild(list);
   }
 
+  // Switches tabs. 'All' loads its list the first time it is opened.
   function switchTab(tab) {
     activeTab = tab;
     tabCurrentBtn.classList.toggle('active', tab === 'current');
@@ -1882,6 +1943,7 @@
     }
   }
 
+  // Re-reads the open conversation and redraws.
   async function loadCurrentChat() {
     isLoadingCurrent = true;
     renderCurrentMessages();
@@ -1890,6 +1952,7 @@
     renderCurrentMessages();
   }
 
+  // Creates the dialog once and keeps it hidden until needed.
   function buildModal() {
     if (backdrop) return;
     backdrop = el('div');
@@ -1945,6 +2008,7 @@
     renderFooter();
   }
 
+  // Shows the dialog on the requested tab.
   function openModal(initialTab = 'current') {
     buildModal();
     backdrop.classList.add('ai-ce-open');
@@ -1954,11 +2018,13 @@
     }
   }
 
+  // Hides the dialog (the Escape key does the same).
   function closeModal() {
     if (backdrop) backdrop.classList.remove('ai-ce-open');
   }
 
   // ---------- Native Placement (ChatGPT Top-Right, Claude Top-Right + Left Sidebar!) ----------
+  // Looks for the site's own Share button near the top right, so ours can sit politely beside it. Matches English and Portuguese labels.
   function findShareButton() {
     const candidates = Array.from(document.querySelectorAll('header button, [role="banner"] button, main button'));
     for (const b of candidates) {
@@ -1973,6 +2039,7 @@
     return null;
   }
 
+  // Puts the Export button next to Share. Returns true when it is in place, which also hides the floating pill.
   function mountHeaderExportButton() {
     const existing = document.getElementById('ai-ce-header-btn');
     if (existing && existing.isConnected && existing.getClientRects().length > 0) return true;
@@ -2018,6 +2085,7 @@
     return true;
   }
 
+  // Claude only: adds an 'Export All Chats' entry under a known sidebar link.
   function mountClaudeSidebarButton() {
     if (detectPlatform().id !== 'claude') return false;
     if (document.getElementById('ai-ce-sidebar-btn')) return true;
@@ -2040,6 +2108,7 @@
     return true;
   }
 
+  // Adds 'Export Chat' to the site's chat menus, except menus opened from the sidebar list (those belong to a different chat).
   function injectIntoOpenContextMenus() {
     document.querySelectorAll('[role="menu"]').forEach((menu) => {
       if (menu.querySelector('.ai-ce-menu-item')) return;
@@ -2066,6 +2135,7 @@
     });
   }
 
+  // Single-page apps rebuild their header whenever they feel like it, so we keep checking where our buttons are.
   function syncPlacement() {
     if (document.hidden) return;
     const headerOk = mountHeaderExportButton();
@@ -2075,6 +2145,7 @@
     }
   }
 
+  // Lets the toolbar popup ask this page to open the dialog.
   function registerToolbarListener() {
     const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
     if (!api || !api.runtime || !api.runtime.onMessage) return;
@@ -2085,6 +2156,7 @@
     });
   }
 
+  // Start-up: styles, floating pill, listeners, and the periodic placement check (skipped while the tab is hidden).
   function init() {
     injectStyles();
     launcher = el('div');
@@ -2099,9 +2171,12 @@
     setInterval(syncPlacement, 1400);
   }
 
+  // Run now if the page is ready, or as soon as it is.
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init, { once: true });
   } else {
     init();
   }
+
+  // If you are reading this, you made it to the end of the file. Take a bow: most people stop at the CSS.
 })();
