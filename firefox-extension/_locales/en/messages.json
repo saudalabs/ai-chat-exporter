@@ -18,7 +18,7 @@
     "message": "☕ SaudaLabs · Indie"
   },
   "ai_popup_support": {
-    "message": "☕ Support on Ko-fi ↗"
+    "message": "☕ Support or request a new feature, tweak, or new app ↗"
   },
   "ai_launcher_tab": {
     "message": "AI"
@@ -36,16 +36,16 @@
     "message": "☕ 100% free, open & private (SaudaLabs)"
   },
   "ai_kofi_text": {
-    "message": "Saved you time or want a feature? Support indie development on Ko-fi."
+    "message": "Saved you time, or want a new feature, tweak, or new app? Support indie development on Ko-fi."
   },
   "ai_kofi_support": {
-    "message": "☕ Support on Ko-fi ↗"
+    "message": "☕ Support or request a new feature, tweak, or new app ↗"
   },
   "ai_footer_local": {
     "message": "100% local in your browser · Zero data collected"
   },
   "ai_footer_support": {
-    "message": "☕ Support or request features on Ko-fi ↗"
+    "message": "☕ Support or request a new feature, tweak, or new app on Ko-fi ↗"
   },
   "ai_flash_copied": {
     "message": "Copied!"
@@ -175,6 +175,21 @@
   "ai_batch_unsupported": {
     "message": "Batch API is supported on ChatGPT & Claude. Click any chat below to open and export it."
   },
+  "ai_batch_sidebar_loaded": {
+    "message": "Found $1 chats in $2 sidebar. Filter by Project/Gem or click a chat to open & export."
+  },
+  "ai_rescan_sidebar": {
+    "message": "↻ Rescan"
+  },
+  "ai_rescan_sidebar_tip": {
+    "message": "Scroll the sidebar to load more chats/Gems/Notebooks, then click here to refresh."
+  },
+  "ai_err_extract_title": {
+    "message": "Could not read chat"
+  },
+  "ai_err_extract_body": {
+    "message": "Try refreshing the page or scrolling the conversation, then click Refresh."
+  },
   "ai_batch_loading": {
     "message": "Loading your $p1$ conversations locally...",
     "placeholders": {
@@ -271,10 +286,10 @@
     }
   },
   "ai_filter_project_tip": {
-    "message": "Filter chats by Project folder"
+    "message": "Filter chats by Project, Gem, or Notebook folder"
   },
   "ai_all_projects": {
-    "message": "All Projects ($p1$)",
+    "message": "All Projects / Gems ($p1$)",
     "placeholders": {
       "p1": {
         "content": "$1"

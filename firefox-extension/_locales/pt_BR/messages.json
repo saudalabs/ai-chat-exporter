@@ -18,7 +18,7 @@
     "message": "☕ SaudaLabs · Independente"
   },
   "ai_popup_support": {
-    "message": "☕ Apoie no Ko-fi ↗"
+    "message": "☕ Apoie ou peça recurso novo, ajuste ou app novo ↗"
   },
   "ai_launcher_tab": {
     "message": "IA"
@@ -36,16 +36,16 @@
     "message": "☕ 100% grátis, aberto e privado (SaudaLabs)"
   },
   "ai_kofi_text": {
-    "message": "Economizou tempo ou quer um recurso novo? Apoie o desenvolvimento independente no Ko-fi."
+    "message": "Economizou tempo ou quer um recurso novo, ajuste ou app novo? Apoie o desenvolvimento independente no Ko-fi."
   },
   "ai_kofi_support": {
-    "message": "☕ Apoie no Ko-fi ↗"
+    "message": "☕ Apoie ou peça recurso novo, ajuste ou app novo ↗"
   },
   "ai_footer_local": {
     "message": "100% local no seu navegador · Nenhum dado coletado"
   },
   "ai_footer_support": {
-    "message": "☕ Apoie ou peça recursos no Ko-fi ↗"
+    "message": "☕ Apoie ou peça recurso novo, ajuste ou app novo no Ko-fi ↗"
   },
   "ai_flash_copied": {
     "message": "Copiado!"
@@ -175,6 +175,21 @@
   "ai_batch_unsupported": {
     "message": "O lote por API funciona no ChatGPT e no Claude. Clique em um chat abaixo para abri-lo e exportar."
   },
+  "ai_batch_sidebar_loaded": {
+    "message": "$1 chats encontrados na barra lateral do $2. Filtre por Projeto/Gem ou clique para abrir e exportar."
+  },
+  "ai_rescan_sidebar": {
+    "message": "↻ Reexaminar"
+  },
+  "ai_rescan_sidebar_tip": {
+    "message": "Role a barra lateral para carregar mais chats/Gems/Notebooks e clique aqui para atualizar."
+  },
+  "ai_err_extract_title": {
+    "message": "Não foi possível ler o chat"
+  },
+  "ai_err_extract_body": {
+    "message": "Tente recarregar a página ou rolar a conversa e depois clique em Atualizar."
+  },
   "ai_batch_loading": {
     "message": "Carregando suas conversas do $p1$ localmente...",
     "placeholders": {
@@ -271,10 +286,10 @@
     }
   },
   "ai_filter_project_tip": {
-    "message": "Filtrar chats pela pasta do projeto"
+    "message": "Filtrar chats por Projeto, Gem ou Notebook"
   },
   "ai_all_projects": {
-    "message": "Todos os projetos ($p1$)",
+    "message": "Todos os projetos / Gems ($p1$)",
     "placeholders": {
       "p1": {
         "content": "$1"

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "AI Chat Exporter – ChatGPT, Claude & Gemini",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "default_locale": "en",
   "description": "__MSG_ai_ext_description__",
   "icons": {
