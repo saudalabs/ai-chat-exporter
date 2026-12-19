@@ -24,6 +24,22 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+# ---------------------------------------------------------------------------
+# NEXT STEPS (asked by the owner after testing, not started yet)
+#
+# 1. Real desktop app in Rust, with no local server and no port. Suggested: `wry` + `tao`
+#    with a custom protocol, reusing the HTML page below. WebView2 is already installed on
+#    the test PC; there is no MSVC there, only rustup and the MinGW gcc, so use the
+#    x86_64-pc-windows-gnu toolchain. Keep this file until the Rust app does all it does.
+# 2. Date and order every chat by its last real message, not by the file date (`st_mtime`),
+#    because the tools touch old files when they start. Use the last line written by a
+#    person or by the model: `timestamp` in Claude Code and Codex, `created_at` in Antigravity.
+# 3. Antigravity also stores chats between agents ("Antigravity 4d…", "Antigravity eb9…").
+#    Hide them by default and add a switch to show them. Hint: those transcripts start with
+#    a SYSTEM_MESSAGE (source SYSTEM) instead of a USER_INPUT with source USER_EXPLICIT.
+# 4. Explain on hover: front matter (YAML), MD, TXT, JSON, HTML and how chats are grouped.
+# ---------------------------------------------------------------------------
+
 KOFI_URL = "https://ko-fi.com/saudalabs"
 HOME = Path(os.path.expanduser("~"))
 
