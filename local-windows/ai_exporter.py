@@ -10,13 +10,15 @@ import argparse
 import datetime
 import glob
 import html
-import io
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import threading
 import urllib.parse
+import urllib.request
 import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -106,6 +108,41 @@ def cached_item(old: dict, fresh: dict, key: str, sig: tuple):
         fresh[key] = hit
         return hit[1]
     return None
+
+
+# ---------- The index on disk ----------
+# What we learned about each chat file (title, folder, date), so the next start only opens the files that changed.
+# It never leaves this computer. Delete it whenever you like: we will read everything again, slowly and without hard feelings.
+INDEX_VERSION = 1
+
+
+def index_path() -> Path:
+    custom = os.environ.get("SAUDALABS_INDEX")
+    if custom:
+        return Path(custom)
+    base = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or str(HOME / ".cache")
+    return Path(base) / "SaudaLabs" / "ai-exporter-index.json"
+
+
+def load_index() -> dict:
+    try:
+        data = json.loads(index_path().read_text(encoding="utf-8"))
+        if data["version"] != INDEX_VERSION:
+            return {}
+        return {name: (tuple(sig), item) for name, (sig, item) in data["files"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def save_index(cache: dict) -> None:
+    target = index_path()
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        draft = target.with_suffix(".tmp")
+        draft.write_text(json.dumps({"version": INDEX_VERSION, "files": cache}, ensure_ascii=False), encoding="utf-8")
+        os.replace(draft, target)  # all or nothing: a half-written index is worse than none
+    except OSError:
+        pass
 
 
 # Claude Code: one .jsonl per session under ~/.claude/projects. Sub-agent logs (agent-*) are skipped.
@@ -633,7 +670,8 @@ DASHBOARD_HTML = r"""<!doctype html>
   .search { width: 100%; padding: 8px 10px; border: 1px solid #cfd8e3; border-radius: 8px; font-size: 13px; }
   .side-actions { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #5b6577; gap: 6px; }
   .list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .item { padding: 10px 11px; border: 1px solid #e7ecf3; border-radius: 10px; cursor: pointer; background: #fff; transition: background 0.1s; }
+  /* content-visibility: rows off screen cost nothing until you scroll to them */
+  .item { content-visibility: auto; contain-intrinsic-size: auto 62px; flex-shrink: 0; padding: 10px 11px; border: 1px solid #e7ecf3; border-radius: 10px; cursor: pointer; background: #fff; transition: background 0.1s; }
   .item:hover { background: #f8fafc; border-color: #cbd5e1; }
   .item.selected { background: #eef2ff; border-color: #4f46e5; }
   .item-title { font-size: 13px; font-weight: 600; color: #0f172a; margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -657,7 +695,7 @@ DASHBOARD_HTML = r"""<!doctype html>
 
   .viewer { flex: 1; overflow-y: auto; padding: 18px 22px; }
   .empty { text-align: center; padding: 60px 20px; color: #64748b; font-size: 14px; }
-  .msg { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 13px 16px; margin-bottom: 10px; }
+  .msg { content-visibility: auto; contain-intrinsic-size: auto 150px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 13px 16px; margin-bottom: 10px; }
   .msg.user { border-left: 4px solid #2563eb; background: #fbfdff; }
   .msg.assistant { border-left: 4px solid #4f46e5; }
   .msg-role { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin-bottom: 6px; }
@@ -758,6 +796,7 @@ const I18N = {
     viewer_initial: 'Select any local conversation on the left to preview, copy, or export.',
     viewer_loading: 'Loading conversation...',
     viewer_error: 'Could not read conversation file.',
+    msg_cut: '[…] Cut on screen because it is very long. The exported file has all of it.',
     viewer_empty_log: 'No user/assistant text messages found in this log (try toggling "Include thinking & tools").',
     count_scanning: 'Scanning local folders...',
     count_error: 'Could not scan local folders.',
@@ -803,6 +842,7 @@ const I18N = {
     viewer_initial: 'Escolha uma conversa local à esquerda para ver, copiar ou exportar.',
     viewer_loading: 'Carregando conversa...',
     viewer_error: 'Não foi possível ler o arquivo da conversa.',
+    msg_cut: '[…] Cortado na tela porque é muito longo. O arquivo exportado tem tudo.',
     viewer_empty_log: 'Nenhuma mensagem de texto de usuário/assistente neste registro (tente ligar "Incluir raciocínio e ferramentas").',
     count_scanning: 'Procurando nas pastas locais...',
     count_error: 'Não foi possível varrer as pastas locais.',
@@ -979,6 +1019,8 @@ async function selectConversation(id) {
   }
 }
 
+const SCREEN_LIMIT = 30000; // characters per message
+
 // Draws the messages of the selected conversation.
 function renderViewer() {
   if (!currentDetail) return;
@@ -999,7 +1041,8 @@ function renderViewer() {
     role.textContent = (m.role === 'user' ? tr('role_user') : (m.role === 'assistant' ? currentDetail.appLabel : tr('role_tool'))) + (m.timestamp ? ' · ' + m.timestamp : '');
     const body = document.createElement('div');
     body.className = 'msg-body';
-    body.textContent = m.content;
+    // A single tool answer can be several megabytes long. The screen gets the start, the export gets everything.
+    body.textContent = m.content.length > SCREEN_LIMIT ? m.content.slice(0, SCREEN_LIMIT) + '\n\n' + tr('msg_cut') : m.content;
     box.append(role, body);
     frag.appendChild(box);
   }
@@ -1053,7 +1096,11 @@ document.querySelectorAll('#appTabs .tab').forEach(btn => {
   };
 });
 
-searchInput.oninput = renderList;
+let typing = 0;
+searchInput.oninput = () => {
+  clearTimeout(typing);
+  typing = setTimeout(renderList, 120); // once you pause, not once per letter
+};
 toolsChk.onchange = () => { if (selectedId) selectConversation(selectedId); };
 document.getElementById('refreshBtn').onclick = () => loadIndex(true);
 
@@ -1108,7 +1155,7 @@ class ExporterState:
         self.by_id = {}
         self.lock = threading.Lock()
         self.scan_lock = threading.Lock()
-        self.cache = {}
+        self.cache = load_index()
         self.refresh()
 
     def refresh(self):
@@ -1116,7 +1163,10 @@ class ExporterState:
         if not self.scan_lock.acquire(blocking=False):
             return self.items
         try:
+            before = dict(self.cache)
             items = list_all_conversations("all", self.cache)
+            if self.cache != before:
+                save_index(self.cache)
             with self.lock:
                 self.items = items
                 self.by_id = {it["id"]: it for it in items}
@@ -1132,10 +1182,10 @@ def make_handler(state: ExporterState):
             pass
 
         # Sends a response. File names go out in two forms: a plain ASCII one for old clients and a UTF-8 one for the rest.
-        def send_bytes(self, data: bytes, content_type: str, status: int = 200, filename: str = ""):
+        def send_head(self, size: int, content_type: str, status: int = 200, filename: str = ""):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Length", str(size))
             self.send_header("Cache-Control", "no-store")
             if filename:
                 ascii_name = re.sub(r'["\\\x00-\x1f\x7f]', "", filename.encode("ascii", "ignore").decode()).strip() or "export"
@@ -1144,6 +1194,9 @@ def make_handler(state: ExporterState):
                     f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{urllib.parse.quote(filename, safe='')}",
                 )
             self.end_headers()
+
+        def send_bytes(self, data: bytes, content_type: str, status: int = 200, filename: str = ""):
+            self.send_head(len(data), content_type, status, filename)
             self.wfile.write(data)
 
         def do_GET(self):
@@ -1203,29 +1256,32 @@ def make_handler(state: ExporterState):
                 include_tools = (qs.get("tools") or ["0"])[0] == "1"
                 fm = (qs.get("fm") or ["0"])[0] == "1"
 
-                buf = io.BytesIO()
-                with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-                    used_names = set()
-                    for it in state.items:
-                        if app_f != "all" and it["app"] != app_f:
-                            continue
-                        if q and not (q in it["title"].lower() or q in (it.get("project") or "").lower()):
-                            continue
-                        detail = load_conversation_detail(it, include_tools=include_tools)
-                        if not detail["messages"]:
-                            continue
-                        md = render_markdown(detail, frontmatter=fm)
-                        base = f'{it["app"]}/{safe_filename(it["title"])}'
-                        name = f"{base}.md"
-                        n = 2
-                        while name in used_names:
-                            name = f"{base}-{n}.md"
-                            n += 1
-                        used_names.add(name)
-                        zf.writestr(name, md.encode("utf-8"))
+                # Built on disk, not in memory: a thousand chats are heavier than they look.
+                with tempfile.TemporaryFile() as buf:
+                    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                        used_names = set()
+                        for it in state.items:
+                            if app_f != "all" and it["app"] != app_f:
+                                continue
+                            if q and not (q in it["title"].lower() or q in (it.get("project") or "").lower()):
+                                continue
+                            detail = load_conversation_detail(it, include_tools=include_tools)
+                            if not detail["messages"]:
+                                continue
+                            md = render_markdown(detail, frontmatter=fm)
+                            base = f'{it["app"]}/{safe_filename(it["title"])}'
+                            name = f"{base}.md"
+                            n = 2
+                            while name in used_names:
+                                name = f"{base}-{n}.md"
+                                n += 1
+                            used_names.add(name)
+                            zf.writestr(name, md.encode("utf-8"))
 
-                stamp = datetime.datetime.now().strftime("%Y-%m-%d")
-                self.send_bytes(buf.getvalue(), "application/zip", 200, filename=f"ai-conversations-{app_f}-{stamp}.zip")
+                    stamp = datetime.datetime.now().strftime("%Y-%m-%d")
+                    self.send_head(buf.seek(0, os.SEEK_END), "application/zip", 200, filename=f"ai-conversations-{app_f}-{stamp}.zip")
+                    buf.seek(0)
+                    shutil.copyfileobj(buf, self.wfile, 1 << 20)
                 return
 
             self.send_bytes(b"Not found", "text/plain", 404)
@@ -1260,6 +1316,21 @@ def run_cli(args):
         return
 
 
+class LocalServer(ThreadingHTTPServer):
+    # On Windows, "reuse address" lets two copies answer on the same port, taking turns at random. No, thank you.
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+
+
+# Is another window of this very app already answering on that port?
+def is_this_app(port: int) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=2) as page:
+            return b"/api/export-zip" in page.read()
+    except (OSError, ValueError):
+        return False
+
+
 # Entry point: CLI options, or the local dashboard on 127.0.0.1 (opened in your browser unless told otherwise).
 def main():
     parser = argparse.ArgumentParser(
@@ -1281,9 +1352,24 @@ def main():
         run_cli(args)
         return
 
+    server = None
+    for port in range(args.port, args.port + 10):
+        try:
+            server = LocalServer(("127.0.0.1", port), BaseHTTPRequestHandler)
+            break
+        except OSError:  # somebody lives here already. Is it us?
+            if is_this_app(port):
+                print("The app is already open. Showing it again.")
+                if not args.no_browser:
+                    webbrowser.open(f"http://127.0.0.1:{port}/")
+                return
+    if server is None:
+        print("Could not find a free port. Close a few programs and try again.")
+        return
+    print("Reading the list of your conversations (the first time can take a few seconds)...")
     state = ExporterState()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(state))
-    url = f"http://127.0.0.1:{args.port}/"
+    server.RequestHandlerClass = make_handler(state)
+    url = f"http://127.0.0.1:{port}/"
     print(f"SaudaLabs Local AI Conversation Exporter running at {url}")
     print(f"Indexed {len(state.items)} local conversations (Claude Code, Antigravity, Codex).")
     print("Press Ctrl+C to stop.")

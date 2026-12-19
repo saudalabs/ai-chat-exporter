@@ -36,6 +36,7 @@ Zero-dependency Python 3 app (standard library only) that indexes and exports lo
 ### Usage
 
 - **Local Web Dashboard** (`127.0.0.1:8765`): double-click `local-windows/run.bat` or run `py local-windows/ai_exporter.py`. Filter by app, search, preview, toggle thinking/tool calls, and export single chats (`.md`, `.txt`, `.json`, `.html`) or a **Filtered ZIP**.
+- **Fast restarts**: titles and dates of the chats already read are kept in `%LOCALAPPDATA%\SaudaLabs\ai-exporter-index.json` (only on your computer), so the next start opens just the files that changed. Safe to delete.
 - **CLI Mode**:
   ```powershell
   py local-windows/ai_exporter.py --list
