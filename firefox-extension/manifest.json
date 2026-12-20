@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "AI Chat Exporter – ChatGPT, Claude & Gemini",
-  "version": "1.0.1",
+  "version": "1.0.7",
   "default_locale": "en",
   "description": "__MSG_ai_ext_description__",
   "icons": {
@@ -9,7 +9,9 @@
     "96": "icons/icon-96.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["activeTab"],
+  "permissions": [
+    "activeTab"
+  ],
   "browser_action": {
     "default_icon": {
       "48": "icons/icon-48.png",
@@ -29,7 +31,9 @@
         "https://x.com/i/grok*",
         "https://www.perplexity.ai/*"
       ],
-      "js": ["content.js"],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
@@ -38,8 +42,15 @@
       "id": "{0c8b3445-b77a-41ce-b4ba-d278a5739eac}",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": [
+          "none"
+        ]
       }
     }
+  },
+  "background": {
+    "scripts": [
+      "gemini-bg.js"
+    ]
   }
 }
