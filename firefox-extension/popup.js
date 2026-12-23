@@ -6,8 +6,9 @@
   if (!api || !api.tabs) return;
 
   // Fill every [data-i18n] element; **double asterisks** mark bold text.
-  document.querySelectorAll('[data-i18n]').forEach((node) => {
-    const text = api.i18n.getMessage(node.getAttribute('data-i18n'));
+  const i18n = globalThis.SAUDALABS_I18N;
+  const fillTexts = () => document.querySelectorAll('[data-i18n]').forEach((node) => {
+    const text = i18n.getMessage(node.getAttribute('data-i18n'));
     if (!text) return;
     node.replaceChildren();
     text.split('**').forEach((part, i) => {
@@ -20,6 +21,18 @@
       }
     });
   });
+  fillTexts();
+  i18n.onChange(fillTexts);
+  document.querySelector('.foot').append(i18n.picker());
+
+  // Sites where the content script runs; used to decide whether a silent popup deserves a hint.
+  const SUPPORTED = /^https:\/\/(chatgpt\.com|chat\.openai\.com|claude\.ai|gemini\.google\.com|grok\.com|www\.perplexity\.ai)\/|^https:\/\/x\.com\/i\/grok/;
+  const hint = (tab) => {
+    // tab.url is readable here because the popup was opened by the user (activeTab).
+    if (!tab.url || !SUPPORTED.test(tab.url)) return;
+    const box = document.getElementById('statusBox');
+    if (box) box.textContent = i18n.getMessage('ai_popup_reload') || 'Reload this tab and try again.';
+  };
 
   api.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
     const tab = tabs && tabs[0];
@@ -30,7 +43,9 @@
       } else if (resp && resp.reason) {
         const box = document.getElementById('statusBox');
         if (box) box.textContent = resp.reason;
+      } else {
+        hint(tab);
       }
-    }).catch(() => {});
+    }).catch(() => hint(tab));
   }).catch(() => {});
 })();

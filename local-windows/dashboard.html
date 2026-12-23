@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SaudaLabs · Local AI Conversation Exporter</title>
+<style>
+  :root { color-scheme: light; --bg:#f4f6fa; --panel:#fff; --soft:#f8fafc; --line:#e2e8f0; --line2:#cfd8e3; --text:#161b26; --mute:#5b6577; --accent:#4f46e5; --accent-h:#4338ca; --sel:#eef2ff; --user:#2563eb; --code:#f1f5f9; --mark:#fde68a; }
+  :root[data-theme="dark"] { color-scheme: dark; --bg:#0e1118; --panel:#161b25; --soft:#1b2130; --line:#283042; --line2:#374158; --text:#e6e9f0; --mute:#9aa5b8; --accent:#6a62ee; --accent-h:#5a52dc; --sel:#25264a; --user:#7fb0ff; --code:#0f131c; --mark:#7a5b00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  header { background:#111827; color:#fff; padding:11px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .brand { font-weight:700; font-size:15.5px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .tag { font-size:11px; background:rgba(255,255,255,.14); padding:3px 8px; border-radius:999px; font-weight:600; }
+  .head-right { display:flex; align-items:center; gap:8px; }
+  .ghost { border:1px solid rgba(255,255,255,.35); background:transparent; color:#fff; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer; }
+  .ghost:hover { background:rgba(255,255,255,.16); }
+  .kofi-top { text-decoration:none; background:#0b6f99; color:#fff; font-size:12px; font-weight:600; padding:6px 11px; border-radius:8px; }
+  .layout { flex:1; display:grid; grid-template-columns:390px 1fr; min-height:0; }
+  .sidebar { background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  .side-top { padding:12px; border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:9px; }
+  .row { display:flex; gap:6px 10px; flex-wrap:wrap; align-items:center; }
+  .between { justify-content:space-between; }
+  .tab { border:1px solid var(--line2); background:var(--panel); color:var(--text); font-size:12px; font-weight:600; padding:5px 9px; border-radius:999px; cursor:pointer; }
+  .tab.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .search, select { padding:7px 10px; border:1px solid var(--line2); border-radius:8px; font-size:13px; background:var(--panel); color:var(--text); }
+  .search { width:100%; }
+  select { font-size:12px; padding:5px 7px; }
+  .chk { font-size:12px; display:inline-flex; align-items:center; gap:5px; cursor:pointer; color:var(--text); }
+  .chk b { color:var(--mute); font-weight:600; }
+  .list { flex:1; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:6px; }
+  /* content-visibility: rows off screen cost nothing until you scroll to them */
+  .item { content-visibility:auto; contain-intrinsic-size:auto 62px; flex-shrink:0; padding:9px 11px; border:1px solid var(--line); border-radius:10px; cursor:pointer; background:var(--panel); display:grid; grid-template-columns:auto 1fr; gap:2px 9px; }
+  .item:hover { background:var(--soft); border-color:var(--line2); }
+  .item.selected { background:var(--sel); border-color:var(--accent); }
+  .item.sub { margin-left:18px; border-style:dashed; }
+  .item input { margin:3px 0 0; }
+  .item-title { font-size:13px; font-weight:600; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .item-meta { grid-column:2; font-size:11px; color:var(--mute); display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .item-snip { grid-column:2; font-size:11.5px; color:var(--mute); }
+  mark { background:var(--mark); color:inherit; border-radius:3px; }
+  .pill { font-weight:700; font-size:10.5px; padding:1px 6px; border-radius:999px; color:#fff; }
+  .pill.claude { background:#b0502f; } .pill.codex { background:#0f766e; } .pill.antigravity { background:#4f46e5; } .pill.gray { background:#64748b; }
+  .main { display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .toolbar { background:var(--panel); border-bottom:1px solid var(--line); padding:10px 18px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .btn { border:1px solid var(--line2); background:var(--panel); color:var(--text); font-size:12px; font-weight:600; padding:6px 10px; border-radius:8px; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--soft); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .primary:hover:not(:disabled) { background:var(--accent-h); }
+  .help-bar { background:var(--soft); border-bottom:1px solid var(--line); padding:7px 18px; font-size:11.5px; line-height:1.4; color:var(--mute); min-height:50px; }
+  .help-title { font-weight:700; color:var(--text); }
+  .viewer { flex:1; overflow-y:auto; padding:18px 22px; }
+  .empty { text-align:center; padding:60px 20px; color:var(--mute); font-size:14px; }
+  .family { border:1px dashed var(--line2); border-radius:10px; padding:9px 12px; margin-bottom:12px; font-size:12px; color:var(--mute); display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .msg { content-visibility:auto; contain-intrinsic-size:auto 150px; background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:12px; padding:13px 16px; margin-bottom:10px; }
+  .msg.user { border-left-color:var(--user); background:var(--soft); }
+  .msg.main_agent { border-left-color:#64748b; background:var(--soft); }
+  .msg-role { font-size:11px; font-weight:700; text-transform:uppercase; color:var(--mute); margin-bottom:6px; }
+  .md { font-size:13.5px; line-height:1.55; overflow-wrap:anywhere; }
+  .md p { margin:0 0 9px; } .md h3,.md h4,.md h5 { margin:12px 0 6px; } .md ul { margin:0 0 9px; padding-left:20px; }
+  .md pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; font-size:12px; }
+  .md code { background:var(--code); border-radius:4px; padding:1px 4px; font-family:Consolas,monospace; font-size:.93em; } .md pre code { padding:0; background:none; }
+  .md a { color:var(--user); }
+  footer { background:var(--panel); border-top:1px solid var(--line); padding:8px 18px; display:flex; justify-content:space-between; font-size:12px; color:var(--mute); flex-wrap:wrap; gap:8px; }
+  footer a { color:var(--user); text-decoration:none; font-weight:600; }
+  @media (max-width:820px) { .layout { grid-template-columns:1fr; grid-template-rows:46vh 1fr; } }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">Local AI Conversation Exporter
+      <span class="tag">Claude Code · Antigravity · Codex</span>
+      <span class="tag" data-i18n="tag_private"></span>
+    </div>
+    <div class="head-right">
+      <button class="ghost" id="themeBtn" type="button">◐</button>
+      <button class="ghost" id="langBtn" type="button">PT</button>
+      <a class="kofi-top" href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer" data-i18n="kofi_top"></a>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="side-top">
+        <div class="row" id="appTabs">
+          <button class="tab active" data-app="all" data-i18n="tab_all"></button>
+          <button class="tab" data-app="claude">Claude Code</button>
+          <button class="tab" data-app="antigravity">Antigravity</button>
+          <button class="tab" data-app="codex">Codex</button>
+        </div>
+        <input class="search" id="searchInput" type="search" data-i18n-ph="search_ph" data-i18n-label="search_ph">
+        <div class="row between">
+          <label class="chk" data-i18n-title="deep_tip"><input type="checkbox" id="deepChk"> <span data-i18n="deep"></span></label>
+          <select id="daysSel" data-i18n-label="days_label">
+            <option value="0" data-i18n="days_all"></option><option value="1" data-i18n="days_1"></option>
+            <option value="7" data-i18n="days_7"></option><option value="30" data-i18n="days_30"></option>
+          </select>
+        </div>
+        <div class="row">
+          <label class="chk" data-i18n-title="sub_tip"><input type="checkbox" id="subChk"> <span data-i18n="sub"></span> <b id="subN"></b></label>
+          <label class="chk" data-i18n-title="un_tip"><input type="checkbox" id="unChk"> <span data-i18n="un"></span> <b id="unN"></b></label>
+        </div>
+        <div class="row between">
+          <label class="chk"><input type="checkbox" id="allChk"> <span id="countLabel" role="status"></span></label>
+          <span class="row">
+            <select id="zipFmt" data-i18n-label="zip_fmt"><option>md</option><option>txt</option><option>json</option><option>html</option></select>
+            <button class="btn" id="zipBtn"></button>
+          </span>
+        </div>
+      </div>
+      <div class="list" id="convList"></div>
+    </aside>
+    <main class="main">
+      <div class="toolbar">
+        <div class="row">
+          <label class="chk" id="toolsLbl"><input type="checkbox" id="toolsChk"> <span data-i18n="chk_tools"></span></label>
+          <label class="chk" id="fmLbl"><input type="checkbox" id="fmChk"> <span data-i18n="chk_fm"></span></label>
+          <button class="btn" id="refreshBtn" data-i18n="refresh"></button>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="copyBtn" data-i18n="copy_md" disabled></button>
+          <button class="btn dl" data-fmt="md" disabled>.md</button>
+          <button class="btn dl" data-fmt="txt" disabled>.txt</button>
+          <button class="btn dl" data-fmt="json" disabled>.json</button>
+          <button class="btn dl" data-fmt="html" disabled>.html</button>
+        </div>
+      </div>
+      <div class="help-bar"><div class="help-title" id="helpTitle"></div><div id="helpBody"></div></div>
+      <div class="viewer" id="viewer"></div>
+    </main>
+  </div>
+  <footer>
+    <span data-i18n="footer_local"></span>
+    <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer" data-i18n="footer_kofi"></a>
+  </footer>
+<script nonce="__NONCE__">
+// Everything the page shows is in this dictionary. tr() falls back to English for missing keys.
+const I18N = {
+  en: {
+    tag_private: '100% Offline & Private', kofi_top: '☕ Support on Ko-fi ↗', tab_all: 'All',
+    search_ph: 'Search titles, projects or agents...', deep: 'Search inside the messages', deep_tip: 'Also looks at what was said, not only at titles. The first search reads every chat and can take a while.',
+    days_label: 'Period', days_all: 'Any date', days_1: 'Last 24 hours', days_7: 'Last 7 days', days_30: 'Last 30 days',
+    sub: 'Show subagents', sub_tip: 'Chats an AI started with another AI. They are hidden so you only see your own.',
+    un: 'Show unanswered', un_tip: 'Prompts that never got an answer, usually sent by scripts.',
+    zip_all: 'Export {1} as ZIP', zip_sel: 'Export {1} selected', zip_fmt: 'Format inside the ZIP',
+    chk_tools: 'Include thinking & tools', chk_fm: 'YAML header', refresh: 'Refresh', copy_md: 'Copy Markdown', copied: 'Copied!', failed: 'Failed',
+    footer_local: 'Runs only on this computer (127.0.0.1) · No telemetry · Never changes your chats', footer_kofi: '☕ Free by SaudaLabs: support or request a feature ↗',
+    lang_switch: 'Mudar para português', theme_switch: 'Light / dark',
+    initial: 'Pick a conversation on the left to read, copy or export it.', loading: 'Loading conversation...', error: 'Could not read this conversation.',
+    empty_log: 'No text messages here. Try turning on "Include thinking & tools".', none: 'Nothing matches these filters.',
+    scanning: 'Reading local folders...', searching: 'Searching inside the chats...', scan_error: 'Something went wrong. Try Refresh.', count_n: '{1} conversations', more: 'Showing the first {1}. Search or filter to find the rest; the ZIP includes all of them.',
+    role_user: 'You', role_tool: 'Tool', role_main: 'Main agent', msg_cut: 'Cut on screen because it is very long. The exported file has all of it.',
+    started: 'This chat started {1} subagents:', started_by: 'Subagent started by:', agent: 'subagent',
+    h_idle: 'Hover any option to see what it does', h_ready: 'Ready: {1} ({2} messages)', h_idle_b: 'Each button makes a different kind of file. Nothing leaves your computer.',
+    h_copy: 'Copies the whole chat, ready to paste into Obsidian, Notion or another AI.', h_md: 'Markdown: text with light formatting. Best for Obsidian, Notion and other AIs.',
+    h_txt: 'Plain text. Opens anywhere, even in Notepad.', h_json: 'Structured data with dates and roles. Best for scripts and backups.', h_html: 'A web page that opens in any browser. Press Ctrl+P there to make a PDF.',
+    h_zip: 'One file per chat, in one folder per app. Exports what you ticked, or everything in the list if nothing is ticked.',
+    h_tools: 'Adds the AI\'s reasoning, the commands it ran and their results. Files get much bigger.', h_fm: 'Adds a small block with title, app, project and date at the top of the Markdown. Obsidian reads it as properties.'
+  },
+  pt: {
+    tag_private: '100% offline e privado', kofi_top: '☕ Apoie no Ko-fi ↗', tab_all: 'Todos',
+    search_ph: 'Buscar títulos, projetos ou agentes...', deep: 'Buscar dentro das mensagens', deep_tip: 'Procura também no que foi dito, não só nos títulos. A primeira busca lê todas as conversas e pode demorar.',
+    days_label: 'Período', days_all: 'Qualquer data', days_1: 'Últimas 24 horas', days_7: 'Últimos 7 dias', days_30: 'Últimos 30 dias',
+    sub: 'Mostrar subagentes', sub_tip: 'Conversas que uma IA abriu com outra IA. Ficam escondidas para você ver só as suas.',
+    un: 'Mostrar sem resposta', un_tip: 'Pedidos que nunca receberam resposta, em geral enviados por scripts.',
+    zip_all: 'Exportar {1} em ZIP', zip_sel: 'Exportar {1} marcadas', zip_fmt: 'Formato dentro do ZIP',
+    chk_tools: 'Incluir raciocínio e ferramentas', chk_fm: 'Cabeçalho YAML', refresh: 'Atualizar', copy_md: 'Copiar Markdown', copied: 'Copiado!', failed: 'Falhou',
+    footer_local: 'Roda só neste computador (127.0.0.1) · Sem telemetria · Nunca altera suas conversas', footer_kofi: '☕ Grátis, por SaudaLabs: apoie ou peça um recurso ↗',
+    lang_switch: 'Switch to English', theme_switch: 'Claro / escuro',
+    initial: 'Escolha uma conversa à esquerda para ler, copiar ou exportar.', loading: 'Carregando conversa...', error: 'Não foi possível ler esta conversa.',
+    empty_log: 'Sem mensagens de texto aqui. Tente ligar "Incluir raciocínio e ferramentas".', none: 'Nada combina com esses filtros.',
+    scanning: 'Lendo as pastas locais...', searching: 'Buscando dentro das conversas...', scan_error: 'Algo deu errado. Tente Atualizar.', count_n: '{1} conversas', more: 'Mostrando as primeiras {1}. Busque ou filtre para achar as outras; o ZIP inclui todas.',
+    role_user: 'Você', role_tool: 'Ferramenta', role_main: 'Agente principal', msg_cut: 'Cortado na tela porque é muito longo. O arquivo exportado tem tudo.',
+    started: 'Esta conversa abriu {1} subagentes:', started_by: 'Subagente aberto por:', agent: 'subagente',
+    h_idle: 'Passe o mouse em qualquer opção para ver o que ela faz', h_ready: 'Pronto: {1} ({2} mensagens)', h_idle_b: 'Cada botão gera um tipo de arquivo. Nada sai do seu computador.',
+    h_copy: 'Copia a conversa inteira, pronta para colar no Obsidian, Notion ou em outra IA.', h_md: 'Markdown: texto com formatação leve. Melhor para Obsidian, Notion e outras IAs.',
+    h_txt: 'Texto puro. Abre em qualquer lugar, até no Bloco de Notas.', h_json: 'Dados estruturados com datas e papéis. Melhor para scripts e backup.', h_html: 'Uma página que abre em qualquer navegador. Aperte Ctrl+P nela para gerar um PDF.',
+    h_zip: 'Um arquivo por conversa, em uma pasta por app. Exporta as marcadas, ou a lista inteira se nada estiver marcado.',
+    h_tools: 'Inclui o raciocínio da IA, os comandos que ela rodou e os resultados. Os arquivos ficam bem maiores.', h_fm: 'Põe um bloco com título, app, projeto e data no topo do Markdown. O Obsidian lê como propriedades.'
+  }
+};
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
+const MAX_ROWS = 300;
+let lang = store.get('ai_exporter_lang') || ((navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en');
+let allItems = [], byId = new Map(), kids = new Map();
+let activeApp = 'all', selectedId = null, detail = null, seq = 0, status = 'scanning', viewerKey = 'initial';
+let deepHits = null, deepSeq = 0;
+const ticked = new Set();
+
+function tr(key, ...args) {
+  const text = I18N[lang][key] || I18N.en[key] || key;
+  return text.replace(/\{(\d+)\}/g, (_, i) => args[i - 1] ?? '');
+}
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+// Filters that do not depend on the subagent / unanswered switches, so the counters beside them stay truthful.
+function baseMatch(it, q, since) {
+  if (activeApp !== 'all' && it.app !== activeApp) return false;
+  if (since && it.mtime < since) return false;
+  if (deepHits) return deepHits.has(it.id);
+  return !q || (it.title + ' ' + it.project + ' ' + (it.agent || '')).toLowerCase().includes(q);
+}
+function computeView() {
+  const q = $('searchInput').value.trim().toLowerCase();
+  const days = +$('daysSel').value, since = days ? Date.now() / 1000 - days * 86400 : 0;
+  const showSub = $('subChk').checked, showUn = $('unChk').checked;
+  let subs = 0, uns = 0;
+  const items = [];
+  for (const it of allItems) {
+    if (!baseMatch(it, q, since)) continue;
+    if (it.sub) subs++; else if (it.unanswered) uns++;
+    if (it.sub ? !showSub : it.unanswered && !showUn) continue;
+    items.push(it);
+  }
+  return { items: showSub ? nest(items) : items, subs, uns };
+}
+// Puts each subagent right under the chat that started it, when that chat is in the list too.
+function nest(items) {
+  const here = new Set(items.map(i => i.id)), under = new Map(), out = [], seen = new Set();
+  const nested = it => it.sub && it.parent !== it.id && here.has(it.parent);
+  for (const it of items) if (nested(it)) { if (!under.has(it.parent)) under.set(it.parent, []); under.get(it.parent).push(it); }
+  const put = it => { if (seen.has(it.id)) return; seen.add(it.id); out.push(it); (under.get(it.id) || []).forEach(put); };
+  items.forEach(it => { if (!nested(it)) put(it); });
+  items.forEach(put);
+  return out;
+}
+let view = { items: [], subs: 0, uns: 0 };
+
+function renderCount() {
+  $('countLabel').textContent = status === 'done' ? tr('count_n', view.items.length) : tr(status);
+  $('subN').textContent = view.subs; $('unN').textContent = view.uns;
+  $('zipBtn').textContent = ticked.size ? tr('zip_sel', ticked.size) : tr('zip_all', view.items.length);
+  $('zipBtn').disabled = status !== 'done' || !(ticked.size || view.items.length);
+  const on = view.items.filter(i => ticked.has(i.id)).length;
+  $('allChk').checked = on > 0 && on === view.items.length;
+  $('allChk').indeterminate = on > 0 && on < view.items.length;
+}
+function snippet(it) {
+  const text = deepHits && deepHits.get(it.id);
+  if (!text) return null;
+  const box = el('div', 'item-snip'), q = $('searchInput').value.trim().toLowerCase(), at = text.toLowerCase().indexOf(q);
+  if (at < 0) { box.textContent = text; return box; }
+  box.append('…' + text.slice(0, at), el('mark', '', text.slice(at, at + q.length)), text.slice(at + q.length) + '…');
+  return box;
+}
+// Draws the sidebar list (the first 300 matches; your browser will thank us).
+function renderList() {
+  view = computeView();
+  renderCount();
+  const frag = document.createDocumentFragment();
+  for (const it of view.items.slice(0, MAX_ROWS)) {
+    const row = el('div', 'item' + (it.id === selectedId ? ' selected' : '') + (it.sub ? ' sub' : ''));
+    row.tabIndex = 0; row.dataset.id = it.id;
+    const chk = el('input'); chk.type = 'checkbox'; chk.checked = ticked.has(it.id); chk.setAttribute('aria-label', it.title);
+    chk.onclick = e => e.stopPropagation();
+    chk.onchange = () => { if (chk.checked) ticked.add(it.id); else ticked.delete(it.id); renderCount(); };
+    const meta = el('div', 'item-meta');
+    meta.append(el('span', 'pill ' + it.app, it.appLabel));
+    if (it.sub) meta.append(el('span', 'pill gray', it.agent || tr('agent')));
+    meta.append(el('span', '', [it.updated, it.project].filter(Boolean).join(' · ')));
+    row.append(chk, el('div', 'item-title', it.title), meta);
+    const snip = snippet(it); if (snip) row.append(snip);
+    row.onclick = () => select(it.id);
+    row.onkeydown = e => { if (e.key === 'Enter' && e.target === row) select(it.id); };
+    frag.append(row);
+  }
+  if (status === 'done' && !view.items.length) frag.append(el('div', 'empty', tr('none')));
+  if (view.items.length > MAX_ROWS) frag.append(el('div', 'item-snip', tr('more', MAX_ROWS)));
+  $('convList').replaceChildren(frag);
+}
+function setExport(on) { document.querySelectorAll('.dl, #copyBtn').forEach(b => { b.disabled = !on; }); }
+function note(key) { viewerKey = key; $('viewer').replaceChildren(el('div', 'empty', tr(key))); }
+
+// Loads one conversation. The sequence number drops answers from older clicks that arrive late.
+async function select(id) {
+  selectedId = id; detail = null; const my = ++seq;
+  document.querySelectorAll('.item').forEach(n => n.classList.toggle('selected', n.dataset.id === id));
+  setExport(false); note('loading');
+  try {
+    const res = await fetch('/api/conversation?' + new URLSearchParams({ id, tools: $('toolsChk').checked ? '1' : '0' }));
+    if (!res.ok) throw new Error('bad response');
+    const data = await res.json();
+    if (my !== seq) return;
+    detail = data; renderViewer();
+  } catch (_) { if (my === seq) note('error'); }
+}
+// The strip that links a chat to its subagents, or a subagent back to the chat that started it.
+function family() {
+  const it = byId.get(selectedId);
+  if (!it) return null;
+  const parent = it.parent && byId.get(it.parent), list = kids.get(selectedId) || [];
+  const box = el('div', 'family');
+  const link = k => { const b = el('button', 'tab', k.title.slice(0, 60)); b.onclick = () => select(k.id); box.append(b); };
+  if (parent) { box.append(tr('started_by')); link(parent); }
+  if (list.length) { box.append(tr('started', list.length)); list.slice(0, 40).forEach(link); if (list.length > 40) box.append('+' + (list.length - 40)); }
+  return box.childNodes.length ? box : null;
+}
+function renderViewer() {
+  viewerKey = null;
+  const frag = document.createDocumentFragment(), fam = family();
+  if (fam) frag.append(fam);
+  setExport(detail.messages.length > 0);
+  if (!detail.messages.length) frag.append(el('div', 'empty', tr('empty_log')));
+  const names = { user: tr('role_user'), assistant: detail.appLabel, main_agent: tr('role_main') };
+  for (const m of detail.messages) {
+    const box = el('div', 'msg ' + m.role), body = el('div', 'md');
+    body.innerHTML = m.html; // escaped by the server; the page policy also blocks any script in it
+    if (m.cut) body.append(el('p', 'item-snip', '[…] ' + tr('msg_cut')));
+    box.append(el('div', 'msg-role', (names[m.role] || tr('role_tool')) + (m.timestamp ? ' · ' + m.timestamp : '')), body);
+    frag.append(box);
+  }
+  $('viewer').replaceChildren(frag); $('viewer').scrollTop = 0; help();
+}
+function help(key) {
+  $('helpTitle').textContent = key || !detail ? tr('h_idle') : tr('h_ready', detail.title, detail.messages.length);
+  $('helpBody').textContent = tr(key || 'h_idle_b');
+}
+function hint(node, key) {
+  node.addEventListener('mouseenter', () => help(key)); node.addEventListener('focusin', () => help(key));
+  node.addEventListener('mouseleave', () => help()); node.addEventListener('focusout', () => help());
+}
+const exportUrl = fmt => '/api/export?' + new URLSearchParams({ id: selectedId, format: fmt, tools: $('toolsChk').checked ? '1' : '0', fm: $('fmChk').checked ? '1' : '0' });
+
+// Looks inside the messages. The server answers with the chats that match and a piece of the text.
+async function deepSearch() {
+  const q = $('searchInput').value.trim(), my = ++deepSeq;
+  if (!$('deepChk').checked || q.length < 2) { deepHits = null; if (allItems.length) status = 'done'; renderList(); return; }
+  status = 'searching'; renderCount();
+  try {
+    const res = await fetch('/api/search?' + new URLSearchParams({ q, sub: $('subChk').checked ? '1' : '0' }));
+    if (!res.ok) throw new Error('bad response');
+    const hits = await res.json();
+    if (my !== deepSeq) return;
+    deepHits = new Map(hits); status = 'done';
+  } catch (_) { if (my !== deepSeq) return; deepHits = new Map(); status = 'scan_error'; }
+  renderList();
+}
+async function loadIndex(refresh) {
+  status = 'scanning'; renderCount();
+  try {
+    const res = await fetch('/api/list' + (refresh ? '?refresh=1' : ''));
+    if (!res.ok) throw new Error('bad response');
+    allItems = await res.json(); byId = new Map(allItems.map(i => [i.id, i])); kids = new Map();
+    for (const it of allItems) if (it.parent) { if (!kids.has(it.parent)) kids.set(it.parent, []); kids.get(it.parent).push(it); }
+    for (const id of [...ticked]) if (!byId.has(id)) ticked.delete(id);
+    status = 'done';
+    if (deepHits) deepSearch(); else renderList();
+  } catch (_) { status = 'scan_error'; renderCount(); }
+}
+function applyLang() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = tr(n.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(n => { n.placeholder = tr(n.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-title]').forEach(n => { n.title = tr(n.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-label]').forEach(n => { n.setAttribute('aria-label', tr(n.dataset.i18nLabel)); });
+  $('langBtn').textContent = lang === 'pt' ? 'EN' : 'PT'; $('langBtn').title = tr('lang_switch');
+  $('themeBtn').title = tr('theme_switch'); $('themeBtn').setAttribute('aria-label', tr('theme_switch'));
+  if (viewerKey) note(viewerKey); else renderViewer();
+  help(); renderList();
+}
+function setTheme(t) { document.documentElement.dataset.theme = t; }
+
+setTheme(store.get('ai_exporter_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('themeBtn').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; setTheme(t); store.set('ai_exporter_theme', t); };
+$('langBtn').onclick = () => { lang = lang === 'pt' ? 'en' : 'pt'; store.set('ai_exporter_lang', lang); applyLang(); };
+for (const [id, key] of [['subChk', 'ai_exporter_sub'], ['unChk', 'ai_exporter_un']]) {
+  $(id).checked = store.get(key) === '1';
+  $(id).onchange = () => { store.set(key, $(id).checked ? '1' : '0'); if (id === 'subChk' && deepHits) deepSearch(); else renderList(); };
+}
+document.querySelectorAll('#appTabs .tab').forEach(b => { b.onclick = () => {
+  activeApp = b.dataset.app;
+  document.querySelectorAll('#appTabs .tab').forEach(x => x.classList.toggle('active', x === b));
+  renderList();
+}; });
+let typing = 0;
+$('searchInput').oninput = () => { clearTimeout(typing); typing = setTimeout(deepSearch, $('deepChk').checked ? 450 : 120); }; // once you pause, not once per letter
+$('deepChk').onchange = deepSearch;
+$('daysSel').onchange = renderList;
+$('allChk').onchange = () => { const on = $('allChk').checked; view.items.forEach(i => { if (on) ticked.add(i.id); else ticked.delete(i.id); }); renderList(); };
+$('toolsChk').onchange = () => { if (selectedId) select(selectedId); };
+$('refreshBtn').onclick = () => loadIndex(true);
+$('copyBtn').onclick = async () => {
+  try {
+    const res = await fetch(exportUrl('md')); if (!res.ok) throw new Error('bad response');
+    await navigator.clipboard.writeText(await res.text()); $('copyBtn').textContent = tr('copied');
+  } catch (_) { $('copyBtn').textContent = tr('failed'); }
+  setTimeout(() => { $('copyBtn').textContent = tr('copy_md'); }, 1400);
+};
+document.querySelectorAll('.dl').forEach(b => { b.onclick = () => { if (selectedId) location.href = exportUrl(b.dataset.fmt) + '&download=1'; }; hint(b, 'h_' + b.dataset.fmt); });
+// A real form, so the browser streams the ZIP to disk instead of holding it in memory.
+$('zipBtn').onclick = () => {
+  const form = el('form'); form.method = 'post'; form.action = '/api/export-zip';
+  const data = { ids: JSON.stringify(ticked.size ? [...ticked] : view.items.map(i => i.id)), format: $('zipFmt').value, tools: $('toolsChk').checked ? '1' : '0', fm: $('fmChk').checked ? '1' : '0' };
+  for (const k in data) { const i = el('input'); i.type = 'hidden'; i.name = k; i.value = data[k]; form.append(i); }
+  document.body.append(form); form.submit(); form.remove();
+};
+hint($('copyBtn'), 'h_copy'); hint($('zipBtn'), 'h_zip'); hint($('toolsLbl'), 'h_tools'); hint($('fmLbl'), 'h_fm');
+document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('searchInput').focus(); } });
+applyLang(); loadIndex();
+</script>
+</body>
+</html>

@@ -29,18 +29,20 @@ Supports **ChatGPT**, **Claude**, **Gemini**, **Grok** (`grok.com` & `x.com/i/gr
 
 Zero-dependency Python 3 app (standard library only) that indexes and exports local transcripts from:
 
-- **Claude Code** (`%USERPROFILE%\.claude\projects\*\*.jsonl`)
-- **Antigravity** (`%USERPROFILE%\.gemini\antigravity\brain\*\.system_generated\logs\transcript*.jsonl`)
-- **Codex** (`%USERPROFILE%\.codex\sessions\**\*.jsonl`)
+- **Claude Code** (`%USERPROFILE%\.claude\projects`)
+- **Antigravity**, app and CLI (`%USERPROFILE%\.gemini\antigravity` and `antigravity-cli`)
+- **Codex** (`%USERPROFILE%\.codex\sessions`)
 
 ### Usage
 
-- **Local Web Dashboard** (`127.0.0.1:8765`): double-click `local-windows/run.bat` or run `py local-windows/ai_exporter.py`. Filter by app, search, preview, toggle thinking/tool calls, and export single chats (`.md`, `.txt`, `.json`, `.html`) or a **Filtered ZIP**.
+- **Local Web Dashboard** (`127.0.0.1:8765`): double-click `local-windows/run.bat`. Filter by app and date, search titles or inside the messages, preview, and export one chat (`.md`, `.txt`, `.json`, `.html`) or many as a **ZIP**. Keep `ai_exporter.py` and `dashboard.html` in the same folder.
+- **Subagents hidden by default**: chats that one AI opened with another stay out of the list until you tick *Show subagents*; each main chat links to the ones it opened. Prompts that never got an answer are hidden the same way.
 - **Fast restarts**: titles and dates of the chats already read are kept in `%LOCALAPPDATA%\SaudaLabs\ai-exporter-index.json` (only on your computer), so the next start opens just the files that changed. Safe to delete.
 - **CLI Mode**:
   ```powershell
   py local-windows/ai_exporter.py --list
   py local-windows/ai_exporter.py --export-all --app all --format md --out exports
+  py local-windows/ai_exporter.py --export-all --subagents --include-tools
   ```
 
 ## Privacy & Security

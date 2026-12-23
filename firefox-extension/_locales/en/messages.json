@@ -1,6 +1,6 @@
 {
   "ai_ext_description": {
-    "message": "Export ChatGPT, Claude, Gemini, Grok and Perplexity chats to Markdown, TXT, JSON or HTML. Batch export too. 100% local and free."
+    "message": "Export ChatGPT, Claude, Gemini, Grok & Perplexity chats to Markdown, PDF, JSON, TXT or HTML. Batch ZIP. 100% local."
   },
   "ai_popup_intro": {
     "message": "Open any AI conversation to export it to Markdown, TXT, JSON, or printable HTML — or collect multiple chats into a local Bundle:"
@@ -65,47 +65,11 @@
   "ai_chk_ai": {
     "message": "AI"
   },
-  "ai_chk_thinking": {
-    "message": "Thinking"
-  },
-  "ai_thinking_tip": {
-    "message": "Include Claude / ChatGPT thinking & reasoning blocks (fetched directly from session API — no need to expand them on page)"
-  },
   "ai_copy_md": {
     "message": "Copy MD"
   },
-  "ai_help_copy_title": {
-    "message": "Copy Markdown"
-  },
   "ai_help_copy_body": {
     "message": "Copies formatted Markdown with code blocks straight to clipboard."
-  },
-  "ai_help_md_title": {
-    "message": "Markdown (.md)"
-  },
-  "ai_help_md_body": {
-    "message": "Obsidian/Notion note with title, source URL, and preserved code blocks."
-  },
-  "ai_help_txt_title": {
-    "message": "Plain Text (.txt)"
-  },
-  "ai_help_txt_body": {
-    "message": "Clean text with [USER]/[AI] labels — opens in Notepad or Word."
-  },
-  "ai_help_json_title": {
-    "message": "JSON (.json)"
-  },
-  "ai_help_json_body": {
-    "message": "Full structured backup with metadata, Markdown, and plain text."
-  },
-  "ai_help_html_title": {
-    "message": "Printable HTML (.html)"
-  },
-  "ai_help_html_body": {
-    "message": "Standalone offline webpage with styled cards — press Ctrl+P to save as PDF."
-  },
-  "ai_help_refresh_title": {
-    "message": "Refresh"
   },
   "ai_help_refresh_body": {
     "message": "Re-read the active conversation from the page/session."
@@ -155,9 +119,6 @@
       }
     }
   },
-  "ai_help_batch_default": {
-    "message": "Check the chats you want and export them all in one Markdown, TXT, or JSON file."
-  },
   "ai_help_msgs_words": {
     "message": "$p1$ messages · $p2$ words",
     "placeholders": {
@@ -177,12 +138,6 @@
   },
   "ai_batch_sidebar_loaded": {
     "message": "Found $1 chats in $2 sidebar. Filter by Project/Gem or click a chat to open & export."
-  },
-  "ai_rescan_sidebar": {
-    "message": "↻ Rescan"
-  },
-  "ai_rescan_sidebar_tip": {
-    "message": "Scroll the sidebar to load more chats/Gems/Notebooks, then click here to refresh."
   },
   "ai_err_extract_title": {
     "message": "Could not read chat"
@@ -230,20 +185,6 @@
       }
     }
   },
-  "ai_batch_fetching": {
-    "message": "Fetching $p1$ / $p2$: $p3$...",
-    "placeholders": {
-      "p1": {
-        "content": "$1"
-      },
-      "p2": {
-        "content": "$2"
-      },
-      "p3": {
-        "content": "$3"
-      }
-    }
-  },
   "ai_batch_none_fetched": {
     "message": "No messages could be fetched for the selected chats."
   },
@@ -285,90 +226,8 @@
       }
     }
   },
-  "ai_filter_project_tip": {
-    "message": "Filter chats by Project, Gem, or Notebook folder"
-  },
-  "ai_all_projects": {
-    "message": "All Projects / Gems ($p1$)",
-    "placeholders": {
-      "p1": {
-        "content": "$1"
-      }
-    }
-  },
   "ai_project_general": {
     "message": "General"
-  },
-  "ai_batch_thinking_tip": {
-    "message": "Include Claude / ChatGPT thinking blocks in batch export"
-  },
-  "ai_latest_label": {
-    "message": "Latest:"
-  },
-  "ai_latest_tip": {
-    "message": "Type how many latest chats to select (e.g. 10, 25, 50) and click Latest"
-  },
-  "ai_pick": {
-    "message": "Pick"
-  },
-  "ai_pick_title": {
-    "message": "Select Latest N Chats"
-  },
-  "ai_pick_body": {
-    "message": "Selects the N most recent chats (in current project/search filter) for 1-click batch export."
-  },
-  "ai_all": {
-    "message": "All"
-  },
-  "ai_all_title": {
-    "message": "Select All Shown"
-  },
-  "ai_all_body": {
-    "message": "Checks every conversation currently visible in the list (great for exporting a whole Project folder!)."
-  },
-  "ai_none": {
-    "message": "None"
-  },
-  "ai_none_title": {
-    "message": "Clear Selection"
-  },
-  "ai_none_body": {
-    "message": "Unchecks all selected conversations."
-  },
-  "ai_export_md": {
-    "message": "Export MD ($p1$)",
-    "placeholders": {
-      "p1": {
-        "content": "$1"
-      }
-    }
-  },
-  "ai_bmd_title": {
-    "message": "Batch Markdown (.md)"
-  },
-  "ai_bmd_body": {
-    "message": "Fetches all checked chats in 1 go and downloads one combined .md archive (Obsidian/Notion ready)."
-  },
-  "ai_bjson_title": {
-    "message": "Batch JSON (.json)"
-  },
-  "ai_bjson_body": {
-    "message": "Downloads all checked chats as a single structured .json archive."
-  },
-  "ai_btxt_title": {
-    "message": "Batch TXT (.txt)"
-  },
-  "ai_btxt_body": {
-    "message": "Downloads all checked chats as a single plain-text file."
-  },
-  "ai_stop": {
-    "message": "Stop"
-  },
-  "ai_more_title": {
-    "message": "Load 50 Older Chats"
-  },
-  "ai_more_body": {
-    "message": "Loads the next 50 conversations from your ChatGPT history."
   },
   "ai_list_loading": {
     "message": "Loading your conversation list locally..."
@@ -390,12 +249,6 @@
   "ai_tab_current": {
     "message": "Current Chat"
   },
-  "ai_tab_all": {
-    "message": "☰ All Chats (Batch)"
-  },
-  "ai_tab_all_tip": {
-    "message": "Search, filter by Project, pick Latest N, and batch-export multiple chats at once"
-  },
   "ai_untitled_chat": {
     "message": "Untitled Chat"
   },
@@ -407,5 +260,14 @@
   },
   "ai_sidebar": {
     "message": "Sidebar"
+  },
+  "ai_popup_reload": {
+    "message": "This tab was open before the extension updated. Reload the tab and try again."
+  },
+  "ai_cmd_open": {
+    "message": "Open AI Chat Exporter on the current chat"
+  },
+  "ai_kit_note": {
+    "message": "Want all 5 extensions in one? Meet the SaudaLabs kit ↗"
   }
 }

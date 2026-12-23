@@ -52,6 +52,17 @@
     color: #6b7486;
   }
   .foot a { color: #1d8ec2; text-decoration: none; font-weight: 600; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; }
+    body { background: #14161c; color: #e5e7eb; }
+    .title { color: #f3f4f6; }
+    .sub, .foot { color: #9aa4b5; }
+    .box { background: #1a1d26; border-color: #2d3340; color: #c7cedb; }
+    .btn { background: #232836; border-color: #3a4152; color: #e5e7eb; }
+    .btn:hover { background: #2d3446; border-color: #4a5372; color: #c7d2fe; }
+    .foot { border-top-color: #2d3340; }
+    .foot a { color: #7cc4ea; }
+  }
 </style>
 </head>
 <body>
@@ -81,6 +92,8 @@
     <span data-i18n="ai_popup_indie">☕ SaudaLabs · Indie</span>
     <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer" data-i18n="ai_popup_support">☕ Support on Ko-fi ↗</a>
   </div>
+  <script src="textos.js"></script>
+  <script src="idioma.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
