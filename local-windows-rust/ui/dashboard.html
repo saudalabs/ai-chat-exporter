@@ -245,7 +245,7 @@
   .md code { background:var(--code); border-radius:4px; padding:1px 5px; font-family:Consolas,monospace; font-size:.92em; } .md pre code { padding:0; background:none; }
   .md a { color:var(--user); }
   .img-chip {
-    display:inline-flex; align-items:center; gap:4px; padding:2px 9px; margin:2px 3px 2px 0;
+    display:inline-block; padding:2px 9px; margin:2px 3px 2px 0;
     border-radius:999px; font-size:12px; font-weight:650;
     background:var(--soft2); border:1px solid var(--line2); color:var(--text); cursor:help;
   }
@@ -439,7 +439,7 @@ let allItems = [], byId = new Map(), kids = new Map();
 let activeApp = 'all', selectedId = null, detail = null, seq = 0, status = 'scanning', viewerKey = 'initial';
 let subMode = store.get('ai_exporter_sub_mode') || 'hide'; // hide | include | only
 let unMode = store.get('ai_exporter_un_mode') || 'hide';   // hide | include | only
-let deepHits = null, deepSeq = 0;
+let deepHits = null, deepSeq = 0, lastHighlightQ = '';
 const ticked = new Set();
 let busy = false;
 
@@ -652,6 +652,7 @@ function renderViewer() {
   const toolsBox = el('span', 'conv-tools');
   const hitSlot = el('span', '');
   const revBtn = el('button', 'btn', tr('reveal_btn'));
+  revBtn.id = 'revealBtn';
   revBtn.type = 'button';
   revBtn.title = tr('reveal_tip');
   revBtn.onclick = () => { void api('reveal', { id: selectedId }).catch(() => {}); };
@@ -680,13 +681,17 @@ function renderViewer() {
   $('viewer').scrollTop = 0;
 
   // Highlight active search matches inside the opened conversation + ↑/↓ jumper
-  const marks = highlightInViewer($('searchInput').value);
+  lastHighlightQ = $('searchInput').value.trim();
+  const marks = highlightInViewer(lastHighlightQ);
   if (marks.length) {
     let curIdx = 0;
     const nav = el('span', 'hit-nav');
+    nav.id = 'hitNav';
     const lbl = el('span', '', '');
+    lbl.id = 'hitCount';
     const prev = el('button', '', '↑');
     const next = el('button', '', '↓');
+    prev.id = 'hitPrev'; next.id = 'hitNext';
     prev.type = 'button'; prev.title = tr('hit_prev');
     next.type = 'button'; next.title = tr('hit_next');
     const go = i => {
@@ -720,7 +725,7 @@ function hint(node, key) {
 }
 function cancelSearch() {
   ++deepSeq;
-  window.ipc.postMessage('cancel-search');
+  window.ipc?.postMessage('cancel-search');
 }
 
 async function deepSearch() {
@@ -728,7 +733,11 @@ async function deepSearch() {
   if (status === 'scanning') return;
   const q = $('searchInput').value.trim(), my = ++deepSeq;
   $('deepLbl').classList.toggle('on', $('deepChk').checked);
-  if (!$('deepChk').checked || q.length < 2) { cancelSearch(); deepHits = null; status = 'done'; renderList(); return; }
+  if (!$('deepChk').checked || q.length < 2) {
+    cancelSearch(); deepHits = null; status = 'done'; renderList();
+    if (detail && q !== lastHighlightQ) renderViewer();
+    return;
+  }
   status = 'searching'; renderCount();
   try {
     const hits = await api('search', { q, sub: subMode !== 'hide' });
@@ -736,6 +745,7 @@ async function deepSearch() {
     deepHits = new Map(hits); status = 'done';
   } catch (_) { if (my === deepSeq) { deepHits = new Map(); status = 'scan_error'; } }
   renderList();
+  if (detail && q !== lastHighlightQ) renderViewer();
 }
 
 async function loadIndex() {
