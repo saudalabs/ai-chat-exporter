@@ -138,6 +138,20 @@ impl State {
                                         clip.set_text(text)).map_err(io::Error::other)?;
                         Ok(b"{}".to_vec())
                     }
+                    "/api/reveal" => {
+                        #[cfg(windows)]
+                        {
+                            let arg = format!("/select,{}", entry.path.display());
+                            let _ = std::process::Command::new("explorer.exe").arg(arg).spawn();
+                        }
+                        #[cfg(not(windows))]
+                        {
+                            if let Some(dir) = entry.path.parent() {
+                                let _ = open::that_detached(dir);
+                            }
+                        }
+                        Ok(b"{}".to_vec())
+                    }
                     _ => Err(missing()),
                 }
             }

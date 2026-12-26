@@ -218,6 +218,12 @@
     white-space:normal; overflow-wrap:anywhere; color:var(--text);
   }
   .conv-header-meta { display:flex; gap:7px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--mute); }
+  .conv-tools { margin-left:auto; display:inline-flex; gap:5px; align-items:center; flex-wrap:wrap; }
+  .hit-nav { display:inline-flex; align-items:center; gap:4px; background:var(--soft2); border:1px solid var(--line2); border-radius:8px; padding:2px 6px; font-size:11.5px; color:var(--text); }
+  .hit-nav button { border:none; background:transparent; color:var(--text); cursor:pointer; font-weight:800; padding:1px 5px; border-radius:5px; }
+  .hit-nav button:hover { background:var(--panel); }
+  mark.hit { background:var(--mark); color:inherit; border-radius:3px; padding:0 2px; }
+  mark.hit.cur { background:#f59e0b; color:#111; box-shadow:0 0 0 2px rgba(245,158,11,.45); }
 
   .empty { text-align:center; padding:64px 20px; color:var(--mute); font-size:14px; }
   .family { border:1px dashed var(--line2); background:var(--soft); border-radius:10px; padding:9px 12px; margin-bottom:12px; font-size:12px; color:var(--mute); display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
@@ -384,7 +390,8 @@ const I18N = {
     scanning: 'Reading local folders...', searching: 'Searching inside the chats...', scan_error: 'Something went wrong. Try Refresh.', count_n: '{1} conversations', more: 'Showing the first {1}. Search or filter to find the rest; the ZIP includes all of them.',
     role_user: 'You', role_tool: 'Tool', role_main: 'Main agent', msg_cut: 'Cut on screen because it is very long. The exported file has all of it.',
     started: 'This chat started {1} subagents:', started_by: 'Subagent started by:', agent: 'subagent', un_badge: 'no reply',
-    msgs_n: '{1} messages',
+    msgs_n: '{1} messages', reveal_btn: '📂 Open folder', reveal_tip: 'Select this conversation log file in Windows Explorer (read-only).',
+    hits_n: '{1} / {2} matches', hit_prev: 'Previous match', hit_next: 'Next match',
     h_idle: 'Hover any control to see what it does · Drag the divider to resize the sidebar', h_ready: 'Ready ({1} messages)', h_idle_b: 'Each button exports a different file format. Nothing ever leaves your computer.',
     h_copy: 'Copies the whole chat, ready to paste into Obsidian, Notion or another AI.', h_md: 'Markdown: clean formatted text. Best for Obsidian, Notion and other AIs.',
     h_txt: 'Plain text. Opens anywhere, even in Notepad.', h_json: 'Structured data with dates and roles. Best for scripts and backups.', h_html: 'A printable web page. Open in any browser and press Ctrl+P to save as PDF.',
@@ -413,7 +420,8 @@ const I18N = {
     scanning: 'Lendo as pastas locais...', searching: 'Buscando dentro das conversas...', scan_error: 'Algo deu errado. Tente Atualizar.', count_n: '{1} conversas', more: 'Mostrando as primeiras {1}. Busque ou filtre para achar as outras; o ZIP inclui todas.',
     role_user: 'Você', role_tool: 'Ferramenta', role_main: 'Agente principal', msg_cut: 'Cortado na tela porque é muito longo. O arquivo exportado tem tudo.',
     started: 'Esta conversa abriu {1} subagentes:', started_by: 'Subagente aberto por:', agent: 'subagente', un_badge: 'sem resposta',
-    msgs_n: '{1} mensagens',
+    msgs_n: '{1} mensagens', reveal_btn: '📂 Abrir pasta', reveal_tip: 'Mostra o arquivo original desta conversa no Windows Explorer (somente leitura).',
+    hits_n: '{1} / {2} ocorrências', hit_prev: 'Ocorrência anterior', hit_next: 'Próxima ocorrência',
     h_idle: 'Passe o mouse em qualquer opção para entender · Arraste a barra divisória para alargar a lista', h_ready: 'Pronto ({1} mensagens)', h_idle_b: 'Cada botão gera um tipo de arquivo. Nada sai do seu computador.',
     h_copy: 'Copia a conversa inteira, pronta para colar no Obsidian, Notion ou em outra IA.', h_md: 'Markdown: texto com formatação leve. Melhor para Obsidian, Notion e outras IAs.',
     h_txt: 'Texto puro. Abre em qualquer lugar, até no Bloco de Notas.', h_json: 'Dados estruturados com datas e papéis. Melhor para scripts e backup.', h_html: 'Uma página pronta para imprimir. Abra no navegador e aperte Ctrl+P para gerar PDF.',
@@ -594,6 +602,38 @@ function family() {
   return box;
 }
 
+function highlightInViewer(query) {
+  const q = (query || '').trim();
+  if (q.length < 2) return [];
+  const lowQ = q.toLowerCase();
+  const marks = [];
+  const roots = $('viewer').querySelectorAll('.md');
+  for (const root of roots) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      if (n.nodeValue && n.nodeValue.toLowerCase().includes(lowQ)) nodes.push(n);
+    }
+    for (const tn of nodes) {
+      const text = tn.nodeValue;
+      const low = text.toLowerCase();
+      let idx = 0, pos = 0;
+      const f = document.createDocumentFragment();
+      while ((idx = low.indexOf(lowQ, pos)) !== -1) {
+        if (idx > pos) f.append(text.slice(pos, idx));
+        const mk = el('mark', 'hit', text.slice(idx, idx + q.length));
+        f.append(mk);
+        marks.push(mk);
+        pos = idx + q.length;
+      }
+      if (pos < text.length) f.append(text.slice(pos));
+      tn.parentNode.replaceChild(f, tn);
+    }
+  }
+  return marks;
+}
+
 function renderViewer() {
   viewerKey = null;
   const frag = document.createDocumentFragment();
@@ -608,6 +648,15 @@ function renderViewer() {
   if (detail.unanswered) metaRow.append(el('span', 'pill warn', tr('un_badge')));
   const info = [detail.project, detail.updated, tr('msgs_n', detail.messages.length)].filter(Boolean).join(' · ');
   metaRow.append(el('span', '', info));
+
+  const toolsBox = el('span', 'conv-tools');
+  const hitSlot = el('span', '');
+  const revBtn = el('button', 'btn', tr('reveal_btn'));
+  revBtn.type = 'button';
+  revBtn.title = tr('reveal_tip');
+  revBtn.onclick = () => { void api('reveal', { id: selectedId }).catch(() => {}); };
+  toolsBox.append(hitSlot, revBtn);
+  metaRow.append(toolsBox);
   hdr.append(h1, metaRow);
   frag.append(hdr);
 
@@ -629,6 +678,31 @@ function renderViewer() {
   }
   $('viewer').replaceChildren(frag);
   $('viewer').scrollTop = 0;
+
+  // Highlight active search matches inside the opened conversation + ↑/↓ jumper
+  const marks = highlightInViewer($('searchInput').value);
+  if (marks.length) {
+    let curIdx = 0;
+    const nav = el('span', 'hit-nav');
+    const lbl = el('span', '', '');
+    const prev = el('button', '', '↑');
+    const next = el('button', '', '↓');
+    prev.type = 'button'; prev.title = tr('hit_prev');
+    next.type = 'button'; next.title = tr('hit_next');
+    const go = i => {
+      marks[curIdx]?.classList.remove('cur');
+      curIdx = (i + marks.length) % marks.length;
+      const target = marks[curIdx];
+      target.classList.add('cur');
+      lbl.textContent = tr('hits_n', curIdx + 1, marks.length);
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    prev.onclick = () => go(curIdx - 1);
+    next.onclick = () => go(curIdx + 1);
+    nav.append(lbl, prev, next);
+    hitSlot.replaceChildren(nav);
+    go(0);
+  }
   help();
 }
 
