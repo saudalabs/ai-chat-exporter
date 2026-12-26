@@ -43,8 +43,10 @@ Standalone single-file **Rust + WebView2** Windows desktop app (**zero Python, z
 - **Antigravity**, app and CLI (`%USERPROFILE%\.gemini\antigravity` and `antigravity-cli`)
 - **Codex** (`%USERPROFILE%\.codex\sessions`)
 
-### Highlights
-- **Direct download:** [Download `SaudaLabs-AI-Exporter.exe`](https://github.com/saudalabs/ai-chat-exporter/raw/master/local-windows-rust/ENTREGAS/SaudaLabs-AI-Exporter.exe) (uses built-in Windows WebView2).
+### Highlights (v1.2)
+- **Direct download:** [Download `SaudaLabs-AI-Exporter.exe`](https://github.com/saudalabs/ai-chat-exporter/raw/master/local-windows-rust/ENTREGAS/SaudaLabs-AI-Exporter.exe) (uses built-in Windows WebView2) · [Step-by-step Obsidian Export Guide](https://saudalabs.github.io/guides/export-claude-code-codex-chats-obsidian.html).
+- **Live in-chat search highlights & `↑ / ↓` jumper (v1.2):** typing a search term live-highlights every occurrence inside the opened conversation (`1 / N matches`) with smooth auto-scroll jumping between hits.
+- **One-click `📂 Open folder` (v1.2):** reveals and selects the original `.jsonl` / session file directly in Windows Explorer (strictly read-only).
 - **Modern UI + Brand Colors:** custom embedded app icon, light & dark modes, color-coded badges (**Claude** orange, **Antigravity** blue, **Codex** deep charcoal), and a **draggable sidebar splitter** saved across sessions.
 - **Full readable titles:** hover any conversation in the sidebar for the complete title, and read the untruncated title in the conversation header. Cleanly parses Codex image attachments as clickable-path chips instead of raw `<image>` tags.
 - **Separated search & 3-state filters:** *"Search inside messages"* sits inside the search bar, while **Subagents** and **No AI reply** each support **Hide / Include / Only** filters with tooltips explaining what they show.
