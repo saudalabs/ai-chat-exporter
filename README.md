@@ -30,6 +30,15 @@ Supports **ChatGPT**, **Claude**, **Gemini**, **Grok** (`grok.com` & `x.com/i/gr
 
 Standalone single-file **Rust + WebView2** Windows desktop app (**zero Python, zero local HTTP server, zero open TCP ports, zero telemetry**). Strictly read-only access to:
 
+![SaudaLabs AI Conversation Exporter — Native Rust Windows App (Dark Mode)](docs/screenshot-rust-dark.png)
+
+<details>
+<summary>View Light Mode screenshot</summary>
+
+![SaudaLabs AI Conversation Exporter — Native Rust Windows App (Light Mode)](docs/screenshot-rust-light.png)
+
+</details>
+
 - **Claude Code** (`%USERPROFILE%\.claude\projects`)
 - **Antigravity**, app and CLI (`%USERPROFILE%\.gemini\antigravity` and `antigravity-cli`)
 - **Codex** (`%USERPROFILE%\.codex\sessions`)
