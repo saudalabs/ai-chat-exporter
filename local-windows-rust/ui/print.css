@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; --bg:#fff; --soft:#f8fafc; --line:#e5e7eb; --text:#181c24; --mute:#5b6476; --code:#f1f5f9; --user:#2563eb; }
+  @media screen and (prefers-color-scheme: dark) { :root { --bg:#12151c; --soft:#1a1f2a; --line:#2b3342; --text:#e6e9f0; --mute:#9aa5b8; --code:#0c0f15; --user:#7fb0ff; } }
+  @media print { :root { color-scheme: light; } body { margin:0 !important; } }
+  body { font:15px/1.6 -apple-system,"Segoe UI",Roboto,sans-serif; max-width:860px; margin:32px auto; padding:0 20px; background:var(--bg); color:var(--text); }
+  h1 { font-size:22px; margin:0 0 6px; }
+  .meta { font-size:13px; color:var(--mute); border-bottom:1px solid var(--line); padding-bottom:14px; margin-bottom:20px; }
+  .msg { border:1px solid var(--line); border-left:4px solid #6a62ee; border-radius:12px; padding:14px 16px; margin-bottom:12px; overflow-wrap:anywhere; }
+  .user, .main_agent { background:var(--soft); border-left-color:var(--user); }
+  .role { font-size:12px; font-weight:700; color:var(--mute); margin-bottom:6px; }
+  p { margin:0 0 9px; } a { color:var(--user); }
+  code { font-family:Consolas,monospace; font-size:.93em; background:var(--code); border-radius:4px; padding:1px 4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; white-space:pre-wrap; } pre code { padding:0; background:none; }

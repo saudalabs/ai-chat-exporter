@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SaudaLabs · Local AI Conversation Exporter</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #eef2f8;
+    --panel: #ffffff;
+    --soft: #f6f8fc;
+    --soft2: #edf2f9;
+    --line: #dce3ee;
+    --line2: #c5d1e2;
+    --text: #131926;
+    --mute: #58657b;
+    --accent: #3b5bdb;
+    --accent-h: #2f49b8;
+    --sel: #e8eeff;
+    --user: #2563eb;
+    --code: #f1f5fa;
+    --mark: #fde68a;
+    --claude: #d97757;
+    --claude-soft: rgba(217,119,87,.13);
+    --agy: #2563eb;
+    --agy-soft: rgba(37,99,235,.12);
+    --codex: #111827;
+    --codex-border: #334155;
+    --codex-soft: rgba(17,24,39,.09);
+    --shadow: 0 1px 3px rgba(15,23,42,.06);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0b0f19;
+    --panel: #121826;
+    --soft: #172033;
+    --soft2: #1d2840;
+    --line: #233049;
+    --line2: #334464;
+    --text: #edf2fb;
+    --mute: #94a3be;
+    --accent: #5c7cfa;
+    --accent-h: #4c6ef5;
+    --sel: #1c2947;
+    --user: #60a5fa;
+    --code: #0c1220;
+    --mark: #7a5b00;
+    --claude: #e57c55;
+    --claude-soft: rgba(229,124,85,.17);
+    --agy: #38bdf8;
+    --agy-soft: rgba(56,189,248,.16);
+    --codex: #090d14;
+    --codex-border: #64748b;
+    --codex-soft: rgba(148,163,184,.14);
+    --shadow: 0 2px 8px rgba(0,0,0,.28);
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+
+  /* Header */
+  header {
+    background: linear-gradient(95deg, #0d1424 0%, #16223d 55%, #121b30 100%);
+    color:#fff; padding:10px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    border-bottom:1px solid rgba(92,124,250,.28);
+  }
+  .brand { font-weight:750; font-size:15px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; letter-spacing:-.01em; }
+  .logo-badge {
+    width:26px; height:26px; border-radius:7px; flex-shrink:0;
+    background:linear-gradient(135deg,#1d4ed8,#38bdf8);
+    display:grid; place-items:center; font-size:13px; box-shadow:0 2px 8px rgba(56,189,248,.35);
+  }
+  .tag { font-size:11px; background:rgba(255,255,255,.11); border:1px solid rgba(255,255,255,.14); padding:3px 9px; border-radius:999px; font-weight:600; color:#dbeafe; }
+  .head-right { display:flex; align-items:center; gap:8px; }
+  .ghost { border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.06); color:#fff; font-size:12px; font-weight:700; padding:5px 10px; border-radius:999px; cursor:pointer; transition:.14s; }
+  .ghost:hover { background:rgba(255,255,255,.18); }
+  .kofi-top { text-decoration:none; background:linear-gradient(135deg,#0284c7,#0ea5e9); color:#fff; font-size:12px; font-weight:700; padding:6px 12px; border-radius:8px; }
+  .kofi-top:hover { filter:brightness(1.08); }
+
+  /* Resizable split layout */
+  .layout { flex:1; display:flex; min-height:0; min-width:0; }
+  .sidebar { width:var(--side-w, 410px); min-width:270px; max-width:740px; flex-shrink:0; background:var(--panel); display:flex; flex-direction:column; min-height:0; }
+  .splitter {
+    width:6px; cursor:col-resize; background:var(--line); flex-shrink:0; position:relative; transition:background .15s;
+  }
+  .splitter::after {
+    content:""; position:absolute; top:50%; left:2px; transform:translateY(-50%);
+    width:2px; height:36px; border-radius:2px; background:var(--line2); transition:background .15s;
+  }
+  .splitter:hover, .splitter.dragging { background:var(--accent); }
+  .splitter:hover::after, .splitter.dragging::after { background:#fff; }
+  body.resizing { user-select:none; cursor:col-resize; }
+
+  .side-top { padding:11px 12px; border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:9px; background:var(--soft); }
+  .row { display:flex; gap:6px 8px; flex-wrap:wrap; align-items:center; }
+  .between { justify-content:space-between; }
+
+  /* Brand colored app tabs */
+  .app-tabs { display:flex; gap:5px; flex-wrap:wrap; }
+  .tab {
+    border:1px solid var(--line2); background:var(--panel); color:var(--text);
+    font-size:12px; font-weight:650; padding:5px 10px; border-radius:999px; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px; transition:.14s;
+  }
+  .tab:hover { border-color:var(--accent); }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; flex-shrink:0; }
+  .dot.claude { background:var(--claude); }
+  .dot.antigravity { background:var(--agy); }
+  .dot.codex { background:#111827; border:1.5px solid #94a3b8; }
+  .tab.active[data-app="all"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .tab.active[data-app="claude"] { background:var(--claude); border-color:var(--claude); color:#fff; }
+  .tab.active[data-app="claude"] .dot { background:#fff; }
+  .tab.active[data-app="antigravity"] { background:#2563eb; border-color:#38bdf8; color:#fff; }
+  .tab.active[data-app="antigravity"] .dot { background:#fff; }
+  .tab.active[data-app="codex"] { background:#0b0f19; border-color:#94a3b8; color:#fff; }
+  .tab.active[data-app="codex"] .dot { background:#fff; border-color:#fff; }
+
+  /* Search box block (clearly separated from conversation type filters) */
+  .box {
+    background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 9px;
+    display:flex; flex-direction:column; gap:7px; box-shadow:var(--shadow);
+  }
+  .search, select {
+    padding:7px 10px; border:1px solid var(--line2); border-radius:8px; font-size:12.5px;
+    background:var(--soft); color:var(--text);
+  }
+  .search { width:100%; }
+  .search:focus { background:var(--panel); border-color:var(--accent); }
+  select { font-size:11.5px; padding:4px 7px; cursor:pointer; }
+
+  .deep-toggle {
+    display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600;
+    color:var(--mute); cursor:pointer; padding:3px 7px; border-radius:7px; border:1px solid transparent;
+  }
+  .deep-toggle:hover { background:var(--soft2); color:var(--text); }
+  .deep-toggle.on { background:var(--sel); border-color:var(--accent); color:var(--text); }
+  .deep-toggle input { margin:0; accent-color:var(--accent); }
+
+  /* 3-state segmented filters (Hide / Include / Only) */
+  .filter-line { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; }
+  .filter-lbl { display:inline-flex; align-items:center; gap:5px; font-weight:600; color:var(--text); cursor:help; }
+  .filter-lbl .cnt {
+    font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:999px;
+    background:var(--soft2); color:var(--mute); border:1px solid var(--line);
+  }
+  .seg { display:inline-flex; border:1px solid var(--line2); border-radius:8px; overflow:hidden; background:var(--soft); }
+  .seg button {
+    border:none; background:transparent; color:var(--mute); font-size:11px; font-weight:650;
+    padding:4px 7px; cursor:pointer; transition:.12s; border-right:1px solid var(--line);
+  }
+  .seg button:last-child { border-right:none; }
+  .seg button:hover { color:var(--text); background:var(--soft2); }
+  .seg button.active { background:var(--accent); color:#fff; }
+  .seg button.active[data-v="only"] { background:#0ea5e9; color:#04131e; }
+
+  .chk { font-size:12px; display:inline-flex; align-items:center; gap:5px; cursor:pointer; color:var(--text); }
+  .chk input { accent-color:var(--accent); }
+
+  /* Conversation list */
+  .list { flex:1; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:6px; }
+  .item {
+    content-visibility:auto; contain-intrinsic-size:auto 66px; flex-shrink:0;
+    padding:9px 11px; border:1px solid var(--line); border-left:3.5px solid var(--line2);
+    border-radius:10px; cursor:pointer; background:var(--panel);
+    display:grid; grid-template-columns:auto 1fr; gap:3px 9px; transition:border-color .12s, background .12s;
+  }
+  .item.app-claude { border-left-color:var(--claude); }
+  .item.app-antigravity { border-left-color:var(--agy); }
+  .item.app-codex { border-left-color:var(--codex-border); }
+  .item:hover { background:var(--soft); border-color:var(--line2); }
+  .item.selected { background:var(--sel); border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .item.sub { margin-left:16px; border-style:dashed; border-left-style:solid; }
+  .item input { margin:3px 0 0; accent-color:var(--accent); }
+  .item-title {
+    font-size:13px; font-weight:650; line-height:1.35;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    overflow-wrap:anywhere;
+  }
+  .item-meta { grid-column:2; font-size:11px; color:var(--mute); display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
+  .item-snip { grid-column:2; font-size:11.5px; color:var(--mute); line-height:1.35; }
+  mark { background:var(--mark); color:inherit; border-radius:3px; padding:0 2px; }
+
+  .pill { font-weight:700; font-size:10.5px; padding:2px 7px; border-radius:999px; color:#fff; display:inline-flex; align-items:center; gap:4px; }
+  .pill.claude { background:var(--claude); }
+  .pill.antigravity { background:#2563eb; }
+  .pill.codex { background:#0b0f19; border:1px solid var(--codex-border); color:#f8fafc; }
+  .pill.gray { background:var(--soft2); color:var(--mute); border:1px solid var(--line2); }
+  .pill.warn { background:rgba(245,158,11,.18); color:#d97706; border:1px solid rgba(245,158,11,.45); }
+  :root[data-theme="dark"] .pill.warn { color:#fcd34d; }
+
+  /* Main viewer pane */
+  .main { flex:1; display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .toolbar { background:var(--panel); border-bottom:1px solid var(--line); padding:10px 18px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .btn { border:1px solid var(--line2); background:var(--panel); color:var(--text); font-size:12px; font-weight:650; padding:6px 11px; border-radius:8px; cursor:pointer; transition:.12s; }
+  .btn:hover:not(:disabled) { background:var(--soft2); border-color:var(--accent); }
+  .btn:disabled { opacity:.42; cursor:not-allowed; }
+  .primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .primary:hover:not(:disabled) { background:var(--accent-h); }
+
+  .help-bar {
+    background:var(--soft); border-bottom:1px solid var(--line); padding:7px 18px;
+    font-size:11.5px; line-height:1.4; color:var(--mute); min-height:46px;
+  }
+  #actionStatus { overflow-wrap:anywhere; font-weight:700; color:var(--user); }
+  .help-title { overflow-wrap:anywhere; font-weight:700; color:var(--text); }
+
+  .viewer { flex:1; overflow-y:auto; padding:18px 22px 34px; }
+  .conv-header {
+    background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--accent);
+    border-radius:12px; padding:14px 16px; margin-bottom:14px; box-shadow:var(--shadow);
+  }
+  .conv-header.app-claude { border-left-color:var(--claude); }
+  .conv-header.app-antigravity { border-left-color:var(--agy); }
+  .conv-header.app-codex { border-left-color:var(--codex-border); }
+  .conv-header h1 {
+    margin:0 0 8px; font-size:16px; font-weight:750; line-height:1.38;
+    white-space:normal; overflow-wrap:anywhere; color:var(--text);
+  }
+  .conv-header-meta { display:flex; gap:7px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--mute); }
+
+  .empty { text-align:center; padding:64px 20px; color:var(--mute); font-size:14px; }
+  .family { border:1px dashed var(--line2); background:var(--soft); border-radius:10px; padding:9px 12px; margin-bottom:12px; font-size:12px; color:var(--mute); display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+
+  .msg {
+    content-visibility:auto; contain-intrinsic-size:auto 140px;
+    background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--accent);
+    border-radius:12px; padding:13px 16px; margin-bottom:10px; box-shadow:var(--shadow);
+  }
+  .msg.user { border-left-color:var(--user); background:var(--soft); }
+  .msg.assistant.app-claude { border-left-color:var(--claude); }
+  .msg.assistant.app-antigravity { border-left-color:var(--agy); }
+  .msg.assistant.app-codex { border-left-color:var(--codex-border); }
+  .msg.main_agent { border-left-color:#64748b; background:var(--soft); }
+  .msg-role { font-size:11px; font-weight:750; text-transform:uppercase; letter-spacing:.03em; color:var(--mute); margin-bottom:6px; display:flex; align-items:center; gap:6px; }
+  .md { font-size:13.5px; line-height:1.58; overflow-wrap:anywhere; }
+  .md p { margin:0 0 9px; } .md h3,.md h4,.md h5 { margin:12px 0 6px; } .md ul { margin:0 0 9px; padding-left:20px; }
+  .md pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; font-size:12px; }
+  .md code { background:var(--code); border-radius:4px; padding:1px 5px; font-family:Consolas,monospace; font-size:.92em; } .md pre code { padding:0; background:none; }
+  .md a { color:var(--user); }
+  .img-chip {
+    display:inline-flex; align-items:center; gap:4px; padding:2px 9px; margin:2px 3px 2px 0;
+    border-radius:999px; font-size:12px; font-weight:650;
+    background:var(--soft2); border:1px solid var(--line2); color:var(--text); cursor:help;
+  }
+
+  footer { background:var(--panel); border-top:1px solid var(--line); padding:8px 18px; display:flex; justify-content:space-between; font-size:12px; color:var(--mute); flex-wrap:wrap; gap:8px; }
+  footer a { color:var(--user); text-decoration:none; font-weight:600; }
+
+  @media (max-width:860px) {
+    .layout { flex-direction:column; }
+    .sidebar { width:100% !important; max-width:none; height:48vh; border-bottom:1px solid var(--line); }
+    .splitter { display:none; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo-badge" aria-hidden="true">⬇</span>
+      <span>SaudaLabs · AI Conversation Exporter</span>
+      <span class="tag" data-i18n="tag_private"></span>
+    </div>
+    <div class="head-right">
+      <button class="ghost" id="themeBtn" type="button">◐</button>
+      <button class="ghost" id="langBtn" type="button">PT</button>
+      <a class="kofi-top" href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer" data-i18n="kofi_top"></a>
+    </div>
+  </header>
+
+  <div class="layout" id="layoutRoot">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-top">
+        <div class="app-tabs" id="appTabs">
+          <button class="tab active" data-app="all" data-i18n="tab_all"></button>
+          <button class="tab" data-app="claude"><span class="dot claude"></span>Claude Code</button>
+          <button class="tab" data-app="antigravity"><span class="dot antigravity"></span>Antigravity</button>
+          <button class="tab" data-app="codex"><span class="dot codex"></span>Codex</button>
+        </div>
+
+        <!-- Search Box (separate from type filters!) -->
+        <div class="box">
+          <input class="search" id="searchInput" type="search" data-i18n-ph="search_ph" data-i18n-label="search_ph">
+          <div class="row between">
+            <label class="deep-toggle" id="deepLbl" data-i18n-title="deep_tip">
+              <input type="checkbox" id="deepChk">
+              <span data-i18n="deep"></span>
+            </label>
+            <select id="daysSel" data-i18n-label="days_label">
+              <option value="0" data-i18n="days_all"></option>
+              <option value="1" data-i18n="days_1"></option>
+              <option value="7" data-i18n="days_7"></option>
+              <option value="30" data-i18n="days_30"></option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 3-State Type Filters (Hide / Include / Only!) -->
+        <div class="box">
+          <div class="filter-line">
+            <span class="filter-lbl" id="subLbl" data-i18n-title="sub_tip">
+              <span data-i18n="sub_lbl"></span>
+              <span class="cnt" id="subN">0</span>
+            </span>
+            <div class="seg" id="subSeg">
+              <button type="button" data-v="hide" class="active" data-i18n="f_hide"></button>
+              <button type="button" data-v="include" data-i18n="f_inc"></button>
+              <button type="button" data-v="only" data-i18n="f_only"></button>
+            </div>
+          </div>
+          <div class="filter-line">
+            <span class="filter-lbl" id="unLbl" data-i18n-title="un_tip">
+              <span data-i18n="un_lbl"></span>
+              <span class="cnt" id="unN">0</span>
+            </span>
+            <div class="seg" id="unSeg">
+              <button type="button" data-v="hide" class="active" data-i18n="f_hide"></button>
+              <button type="button" data-v="include" data-i18n="f_inc"></button>
+              <button type="button" data-v="only" data-i18n="f_only"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row between">
+          <label class="chk"><input type="checkbox" id="allChk"> <span id="countLabel" role="status"></span></label>
+          <span class="row">
+            <select id="zipFmt" data-i18n-label="zip_fmt"><option>md</option><option>txt</option><option>json</option><option>html</option></select>
+            <button class="btn" id="zipBtn"></button>
+          </span>
+        </div>
+      </div>
+      <div class="list" id="convList"></div>
+    </aside>
+
+    <div class="splitter" id="splitter" title="Arraste para ajustar a largura da lista"></div>
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="row">
+          <label class="chk" id="toolsLbl"><input type="checkbox" id="toolsChk"> <span data-i18n="chk_tools"></span></label>
+          <label class="chk" id="fmLbl"><input type="checkbox" id="fmChk"> <span data-i18n="chk_fm"></span></label>
+          <button class="btn" id="refreshBtn" data-i18n="refresh"></button>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="copyBtn" data-i18n="copy_md" disabled></button>
+          <button class="btn dl" data-fmt="md" disabled>.md</button>
+          <button class="btn dl" data-fmt="txt" disabled>.txt</button>
+          <button class="btn dl" data-fmt="json" disabled>.json</button>
+          <button class="btn dl" data-fmt="html" disabled>.html</button>
+        </div>
+      </div>
+      <div class="help-bar"><div class="help-title" id="helpTitle"></div><div id="helpBody"></div><div id="actionStatus" role="status"></div></div>
+      <div class="viewer" id="viewer"></div>
+    </main>
+  </div>
+
+  <footer>
+    <span data-i18n="footer_local"></span>
+    <a href="https://saudalabs.github.io/" target="_blank" rel="noopener noreferrer">SaudaLabs ↗</a>
+    <a href="https://ko-fi.com/saudalabs" target="_blank" rel="noopener noreferrer" data-i18n="footer_kofi"></a>
+  </footer>
+
+<script nonce="__NONCE__">
+const I18N = {
+  en: {
+    tag_private: '100% Offline & Private', kofi_top: '☕ Support on Ko-fi ↗', tab_all: 'All',
+    search_ph: 'Filter by title, project or agent...',
+    deep: '🔎 Also search inside message text',
+    deep_tip: 'By default, search only checks titles and projects (instant). Turn this on to scan the full text inside every chat.',
+    days_label: 'Period', days_all: 'Any date', days_1: 'Last 24h', days_7: 'Last 7 days', days_30: 'Last 30 days',
+    sub_lbl: 'Subagents',
+    sub_tip: 'Background chats started by one AI agent delegating work to another AI. Choose Hide, Include, or Only subagents.',
+    un_lbl: 'No AI reply',
+    un_tip: 'Prompts that never got an AI response (e.g., interrupted early, empty sessions, or automated scripts). Choose Hide, Include, or Only these.',
+    f_hide: 'Hide', f_inc: 'Include', f_only: 'Only',
+    zip_all: 'Export {1} as ZIP', zip_sel: 'Export {1} selected', zip_fmt: 'Format inside the ZIP',
+    chk_tools: 'Include thinking & tools', chk_fm: 'YAML header', refresh: 'Refresh', copy_md: 'Copy Markdown', copied: 'Copied!', failed: 'Failed',
+    footer_local: '100% local native app · Zero open ports · No telemetry · Never modifies your chats', footer_kofi: '☕ Free by SaudaLabs: support or request a feature ↗',
+    saved: 'Saved to {1}', cancelled: 'Cancelled', saving: 'Saving…', copying: 'Copying…',
+    h_refresh: 'Rescan local folders and update changed conversations.', h_app: 'Filter the list by AI tool.', h_open: 'Open this conversation.', h_all: 'Select or clear all filtered conversations.', h_browser: 'Open in your default browser.',
+    lang_switch: 'Mudar para português', theme_switch: 'Light / dark',
+    initial: 'Pick a conversation on the left to read, copy or export it.', loading: 'Loading conversation...', error: 'Could not read this conversation.',
+    empty_log: 'No text messages here. Try turning on "Include thinking & tools".', none: 'Nothing matches these filters.',
+    scanning: 'Reading local folders...', searching: 'Searching inside the chats...', scan_error: 'Something went wrong. Try Refresh.', count_n: '{1} conversations', more: 'Showing the first {1}. Search or filter to find the rest; the ZIP includes all of them.',
+    role_user: 'You', role_tool: 'Tool', role_main: 'Main agent', msg_cut: 'Cut on screen because it is very long. The exported file has all of it.',
+    started: 'This chat started {1} subagents:', started_by: 'Subagent started by:', agent: 'subagent', un_badge: 'no reply',
+    msgs_n: '{1} messages',
+    h_idle: 'Hover any control to see what it does · Drag the divider to resize the sidebar', h_ready: 'Ready ({1} messages)', h_idle_b: 'Each button exports a different file format. Nothing ever leaves your computer.',
+    h_copy: 'Copies the whole chat, ready to paste into Obsidian, Notion or another AI.', h_md: 'Markdown: clean formatted text. Best for Obsidian, Notion and other AIs.',
+    h_txt: 'Plain text. Opens anywhere, even in Notepad.', h_json: 'Structured data with dates and roles. Best for scripts and backups.', h_html: 'A printable web page. Open in any browser and press Ctrl+P to save as PDF.',
+    h_zip: 'One file per chat, organized in folders by app. Exports ticked items, or everything matching your filters.',
+    h_tools: 'Adds the AI\'s internal thinking, tool calls and outputs. Files become much larger.', h_fm: 'Adds a YAML metadata block (title, app, project, date) at the top of Markdown for Obsidian properties.'
+  },
+  pt: {
+    tag_private: '100% offline e privado', kofi_top: '☕ Apoie no Ko-fi ↗', tab_all: 'Todos',
+    search_ph: 'Filtrar títulos, projetos ou agentes...',
+    deep: '🔎 Buscar também dentro das mensagens',
+    deep_tip: 'Por padrão, a busca olha só títulos e projetos (instantâneo). Marque esta opção para procurar palavras no texto completo dentro das conversas.',
+    days_label: 'Período', days_all: 'Qualquer data', days_1: 'Últimas 24h', days_7: 'Últimos 7 dias', days_30: 'Últimos 30 dias',
+    sub_lbl: 'Subagentes',
+    sub_tip: 'Conversas criadas quando uma IA delega uma tarefa para outra IA. Escolha Ocultar, Incluir ou ver Só subagentes.',
+    un_lbl: 'Sem resposta da IA',
+    un_tip: 'Pedidos que nunca receberam resposta da IA (ex.: cancelados antes de responder ou disparados por scripts). Escolha Ocultar, Incluir ou ver Só esses.',
+    f_hide: 'Ocultar', f_inc: 'Incluir', f_only: 'Só eles',
+    zip_all: 'Exportar {1} em ZIP', zip_sel: 'Exportar {1} marcadas', zip_fmt: 'Formato dentro do ZIP',
+    chk_tools: 'Incluir raciocínio e ferramentas', chk_fm: 'Cabeçalho YAML', refresh: 'Atualizar', copy_md: 'Copiar Markdown', copied: 'Copiado!', failed: 'Falhou',
+    footer_local: 'App nativo 100% local · Zero portas abertas · Sem telemetria · Nunca altera suas conversas', footer_kofi: '☕ Grátis, por SaudaLabs: apoie ou peça um recurso ↗',
+    saved: 'Salvo em {1}', cancelled: 'Cancelado', saving: 'Salvando…', copying: 'Copiando…',
+    h_refresh: 'Lê as pastas locais novamente e atualiza conversas modificadas.', h_app: 'Filtra a lista por ferramenta de IA.', h_open: 'Abre esta conversa.', h_all: 'Marca ou desmarca todas as conversas filtradas.', h_browser: 'Abre no navegador padrão.',
+    lang_switch: 'Switch to English', theme_switch: 'Claro / escuro',
+    initial: 'Escolha uma conversa à esquerda para ler, copiar ou exportar.', loading: 'Carregando conversa...', error: 'Não foi possível ler esta conversa.',
+    empty_log: 'Sem mensagens de texto aqui. Tente ligar "Incluir raciocínio e ferramentas".', none: 'Nada combina com esses filtros.',
+    scanning: 'Lendo as pastas locais...', searching: 'Buscando dentro das conversas...', scan_error: 'Algo deu errado. Tente Atualizar.', count_n: '{1} conversas', more: 'Mostrando as primeiras {1}. Busque ou filtre para achar as outras; o ZIP inclui todas.',
+    role_user: 'Você', role_tool: 'Ferramenta', role_main: 'Agente principal', msg_cut: 'Cortado na tela porque é muito longo. O arquivo exportado tem tudo.',
+    started: 'Esta conversa abriu {1} subagentes:', started_by: 'Subagente aberto por:', agent: 'subagente', un_badge: 'sem resposta',
+    msgs_n: '{1} mensagens',
+    h_idle: 'Passe o mouse em qualquer opção para entender · Arraste a barra divisória para alargar a lista', h_ready: 'Pronto ({1} mensagens)', h_idle_b: 'Cada botão gera um tipo de arquivo. Nada sai do seu computador.',
+    h_copy: 'Copia a conversa inteira, pronta para colar no Obsidian, Notion ou em outra IA.', h_md: 'Markdown: texto com formatação leve. Melhor para Obsidian, Notion e outras IAs.',
+    h_txt: 'Texto puro. Abre em qualquer lugar, até no Bloco de Notas.', h_json: 'Dados estruturados com datas e papéis. Melhor para scripts e backup.', h_html: 'Uma página pronta para imprimir. Abra no navegador e aperte Ctrl+P para gerar PDF.',
+    h_zip: 'Um arquivo por conversa, em pastas por app. Exporta as marcadas, ou a lista inteira filtrada.',
+    h_tools: 'Inclui o raciocínio interno da IA, os comandos rodados e os resultados. Os arquivos ficam maiores.', h_fm: 'Põe um bloco YAML (título, app, projeto e data) no topo do Markdown para propriedades do Obsidian.'
+  }
+};
+
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
+const MAX_ROWS = 300;
+
+let lang = store.get('ai_exporter_lang') || ((navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en');
+let allItems = [], byId = new Map(), kids = new Map();
+let activeApp = 'all', selectedId = null, detail = null, seq = 0, status = 'scanning', viewerKey = 'initial';
+let subMode = store.get('ai_exporter_sub_mode') || 'hide'; // hide | include | only
+let unMode = store.get('ai_exporter_un_mode') || 'hide';   // hide | include | only
+let deepHits = null, deepSeq = 0;
+const ticked = new Set();
+let busy = false;
+
+async function api(name, body = {}) {
+  const res = await fetch('/api/' + name, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SaudaLabs': '1' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || tr('failed'));
+  return data;
+}
+
+function tr(key, ...args) {
+  const text = I18N[lang][key] || I18N.en[key] || key;
+  return text.replace(/\{(\d+)\}/g, (_, i) => args[i - 1] ?? '');
+}
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+// Resizable splitter between sidebar and viewer
+(function initSplitter() {
+  const saved = +store.get('ai_exporter_side_w');
+  if (saved >= 270 && saved <= 740) document.documentElement.style.setProperty('--side-w', saved + 'px');
+  const sp = $('splitter');
+  let drag = false;
+  sp.addEventListener('pointerdown', e => {
+    drag = true; sp.classList.add('dragging'); document.body.classList.add('resizing');
+    sp.setPointerCapture(e.pointerId);
+  });
+  sp.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const w = Math.max(270, Math.min(740, Math.round(e.clientX)));
+    document.documentElement.style.setProperty('--side-w', w + 'px');
+    store.set('ai_exporter_side_w', String(w));
+  });
+  const end = () => { if (!drag) return; drag = false; sp.classList.remove('dragging'); document.body.classList.remove('resizing'); };
+  sp.addEventListener('pointerup', end);
+  sp.addEventListener('pointercancel', end);
+})();
+
+function baseMatch(it, q, since) {
+  if (activeApp !== 'all' && it.app !== activeApp) return false;
+  if (since && it.mtime < since) return false;
+  if (deepHits) return deepHits.has(it.id);
+  return !q || (it.title + ' ' + it.project + ' ' + (it.agent || '')).toLowerCase().includes(q);
+}
+
+function visible(it) {
+  if (!it) return false;
+  if (subMode === 'only' && !it.sub) return false;
+  if (subMode === 'hide' && it.sub) return false;
+  if (unMode === 'only' && !it.unanswered) return false;
+  if (unMode === 'hide' && it.unanswered) return false;
+  return true;
+}
+
+function computeView() {
+  const q = $('searchInput').value.trim().toLowerCase();
+  const days = +$('daysSel').value, since = days ? Date.now() / 1000 - days * 86400 : 0;
+  let subs = 0, uns = 0;
+  const items = [];
+  for (const it of allItems) {
+    if (!baseMatch(it, q, since)) continue;
+    if (it.sub) subs++;
+    if (it.unanswered) uns++;
+    if (!visible(it)) continue;
+    items.push(it);
+  }
+  return { items: subMode === 'include' ? nest(items) : items, subs, uns };
+}
+
+function nest(items) {
+  const here = new Set(items.map(i => i.id)), under = new Map(), out = [], seen = new Set();
+  const nested = it => it.sub && it.parent !== it.id && here.has(it.parent);
+  for (const it of items) if (nested(it)) { if (!under.has(it.parent)) under.set(it.parent, []); under.get(it.parent).push(it); }
+  const put = it => { if (seen.has(it.id)) return; seen.add(it.id); out.push(it); (under.get(it.id) || []).forEach(put); };
+  items.forEach(it => { if (!nested(it)) put(it); });
+  items.forEach(put);
+  return out;
+}
+let view = { items: [], subs: 0, uns: 0 };
+
+function renderCount() {
+  $('countLabel').textContent = status === 'done' ? tr('count_n', view.items.length) : tr(status);
+  $('subN').textContent = view.subs;
+  $('unN').textContent = view.uns;
+  $('zipBtn').textContent = ticked.size ? tr('zip_sel', ticked.size) : tr('zip_all', view.items.length);
+  $('zipBtn').disabled = busy || status !== 'done' || !(ticked.size || view.items.length);
+  const on = view.items.filter(i => ticked.has(i.id)).length;
+  $('allChk').checked = on > 0 && on === view.items.length;
+  $('allChk').indeterminate = on > 0 && on < view.items.length;
+}
+
+function snippet(it) {
+  const text = deepHits && deepHits.get(it.id);
+  if (!text) return null;
+  const box = el('div', 'item-snip'), q = $('searchInput').value.trim().toLowerCase(), at = text.toLowerCase().indexOf(q);
+  if (at < 0) { box.textContent = text; return box; }
+  box.append('…' + text.slice(0, at), el('mark', '', text.slice(at, at + q.length)), text.slice(at + q.length) + '…');
+  return box;
+}
+
+function renderList() {
+  view = computeView();
+  renderCount();
+  const frag = document.createDocumentFragment();
+  for (const it of view.items.slice(0, MAX_ROWS)) {
+    const row = el('div', 'item app-' + it.app + (it.id === selectedId ? ' selected' : '') + (it.sub && subMode === 'include' ? ' sub' : ''));
+    row.tabIndex = 0; row.dataset.id = it.id;
+    row.title = it.title + (it.project ? '\n📁 ' + it.project : '') + (it.updated ? ' · ' + it.updated : '');
+    const chk = el('input'); chk.type = 'checkbox'; chk.checked = ticked.has(it.id); chk.setAttribute('aria-label', it.title);
+    chk.onclick = e => e.stopPropagation();
+    chk.onchange = () => { if (chk.checked) ticked.add(it.id); else ticked.delete(it.id); renderCount(); };
+    const titleEl = el('div', 'item-title', it.title);
+    titleEl.title = it.title;
+    const meta = el('div', 'item-meta');
+    meta.append(el('span', 'pill ' + it.app, it.appLabel));
+    if (it.sub) meta.append(el('span', 'pill gray', it.agent || tr('agent')));
+    if (it.unanswered) meta.append(el('span', 'pill warn', tr('un_badge')));
+    meta.append(el('span', '', [it.updated, it.project].filter(Boolean).join(' · ')));
+    row.append(chk, titleEl, meta);
+    const snip = snippet(it); if (snip) row.append(snip);
+    row.onclick = () => select(it.id);
+    row.onkeydown = e => { if (e.key === 'Enter' && e.target === row) select(it.id); };
+    frag.append(row);
+  }
+  if (status === 'done' && !view.items.length) frag.append(el('div', 'empty', tr('none')));
+  if (view.items.length > MAX_ROWS) frag.append(el('div', 'item-snip', tr('more', MAX_ROWS)));
+  $('convList').replaceChildren(frag);
+}
+
+function setExport(on) { document.querySelectorAll('.dl, #copyBtn').forEach(b => { b.disabled = busy || !on; }); }
+function note(key) { viewerKey = key; $('viewer').replaceChildren(el('div', 'empty', tr(key))); }
+
+async function select(id) {
+  selectedId = id; detail = null; const my = ++seq;
+  document.querySelectorAll('.item').forEach(n => n.classList.toggle('selected', n.dataset.id === id));
+  setExport(false); note('loading');
+  try {
+    const data = await api('conversation', { id, tools: $('toolsChk').checked });
+    if (my !== seq) return;
+    detail = data; renderViewer();
+  } catch (_) { if (my === seq) note('error'); }
+}
+
+function family() {
+  const it = byId.get(selectedId);
+  if (!it) return null;
+  const parent = it.parent && byId.get(it.parent), list = kids.get(selectedId) || [];
+  if (!parent && !list.length) return null;
+  const box = el('div', 'family');
+  const link = k => {
+    const b = el('button', 'tab', k.title.length > 65 ? k.title.slice(0, 62) + '…' : k.title);
+    b.title = k.title;
+    b.onclick = () => select(k.id);
+    box.append(b);
+  };
+  if (parent) { box.append(tr('started_by')); link(parent); }
+  if (list.length) { box.append(tr('started', list.length)); list.slice(0, 30).forEach(link); if (list.length > 30) box.append('+' + (list.length - 30)); }
+  return box;
+}
+
+function renderViewer() {
+  viewerKey = null;
+  const frag = document.createDocumentFragment();
+
+  // Full conversation header (never truncated with ellipsis!)
+  const hdr = el('div', 'conv-header app-' + detail.app);
+  const h1 = el('h1', '', detail.title);
+  h1.title = detail.title;
+  const metaRow = el('div', 'conv-header-meta');
+  metaRow.append(el('span', 'pill ' + detail.app, detail.appLabel));
+  if (detail.sub) metaRow.append(el('span', 'pill gray', detail.agent || tr('agent')));
+  if (detail.unanswered) metaRow.append(el('span', 'pill warn', tr('un_badge')));
+  const info = [detail.project, detail.updated, tr('msgs_n', detail.messages.length)].filter(Boolean).join(' · ');
+  metaRow.append(el('span', '', info));
+  hdr.append(h1, metaRow);
+  frag.append(hdr);
+
+  const fam = family();
+  if (fam) frag.append(fam);
+
+  setExport(detail.messages.length > 0);
+  if (!detail.messages.length) frag.append(el('div', 'empty', tr('empty_log')));
+
+  const names = { user: tr('role_user'), assistant: detail.appLabel, main_agent: tr('role_main') };
+  for (const m of detail.messages) {
+    const box = el('div', 'msg ' + m.role + (m.role === 'assistant' ? ' app-' + detail.app : ''));
+    const body = el('div', 'md');
+    body.innerHTML = m.html; // Escaped native renderer markup
+    if (m.cut) body.append(el('p', 'item-snip', '[…] ' + tr('msg_cut')));
+    const roleEl = el('div', 'msg-role', (names[m.role] || tr('role_tool')) + (m.timestamp ? ' · ' + m.timestamp : ''));
+    box.append(roleEl, body);
+    frag.append(box);
+  }
+  $('viewer').replaceChildren(frag);
+  $('viewer').scrollTop = 0;
+  help();
+}
+
+function help(key) {
+  $('helpTitle').textContent = key || !detail ? tr('h_idle') : tr('h_ready', detail.messages.length) + ' · ' + detail.title;
+  $('helpBody').textContent = tr(key || 'h_idle_b');
+}
+function hint(node, key) {
+  node.dataset.i18nTitle = key;
+  node.title = tr(key);
+  node.addEventListener('mouseenter', () => help(key));
+  node.addEventListener('focusin', () => help(key));
+  node.addEventListener('mouseleave', () => help());
+  node.addEventListener('focusout', () => help());
+}
+function cancelSearch() {
+  ++deepSeq;
+  window.ipc.postMessage('cancel-search');
+}
+
+async function deepSearch() {
+  clearTimeout(typing);
+  if (status === 'scanning') return;
+  const q = $('searchInput').value.trim(), my = ++deepSeq;
+  $('deepLbl').classList.toggle('on', $('deepChk').checked);
+  if (!$('deepChk').checked || q.length < 2) { cancelSearch(); deepHits = null; status = 'done'; renderList(); return; }
+  status = 'searching'; renderCount();
+  try {
+    const hits = await api('search', { q, sub: subMode !== 'hide' });
+    if (my !== deepSeq) return;
+    deepHits = new Map(hits); status = 'done';
+  } catch (_) { if (my === deepSeq) { deepHits = new Map(); status = 'scan_error'; } }
+  renderList();
+}
+
+async function loadIndex() {
+  $('refreshBtn').disabled = true;
+  cancelSearch();
+  status = 'scanning'; renderCount();
+  try {
+    allItems = await api('list'); byId = new Map(allItems.map(i => [i.id, i])); kids = new Map();
+    for (const it of allItems) if (it.parent) { if (!kids.has(it.parent)) kids.set(it.parent, []); kids.get(it.parent).push(it); }
+    for (const id of [...ticked]) if (!byId.has(id)) ticked.delete(id);
+    status = 'done';
+    if (selectedId && byId.has(selectedId)) select(selectedId);
+    else clearSelection();
+    deepSearch();
+  } catch (_) { status = 'scan_error'; renderCount(); }
+  finally { $('refreshBtn').disabled = false; }
+}
+
+function syncSegs() {
+  $('subSeg').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === subMode));
+  $('unSeg').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === unMode));
+}
+
+function applyLang() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = tr(n.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(n => { n.placeholder = tr(n.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-title]').forEach(n => { n.title = tr(n.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-label]').forEach(n => { n.setAttribute('aria-label', tr(n.dataset.i18nLabel)); });
+  $('langBtn').textContent = lang === 'pt' ? 'EN' : 'PT'; $('langBtn').title = tr('lang_switch');
+  $('themeBtn').title = tr('theme_switch'); $('themeBtn').setAttribute('aria-label', tr('theme_switch'));
+  if (viewerKey) note(viewerKey); else renderViewer();
+  help(); renderList();
+}
+function setTheme(t) { document.documentElement.dataset.theme = t; }
+
+setTheme(store.get('ai_exporter_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('themeBtn').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; setTheme(t); store.set('ai_exporter_theme', t); };
+$('langBtn').onclick = () => { lang = lang === 'pt' ? 'en' : 'pt'; store.set('ai_exporter_lang', lang); applyLang(); };
+
+function clearSelection() {
+  ++seq; selectedId = null; detail = null; setExport(false); note('initial'); help();
+}
+
+function onModeChange(reSearch) {
+  syncSegs();
+  for (const key of ticked) if (!visible(byId.get(key))) ticked.delete(key);
+  if (selectedId && !visible(byId.get(selectedId))) clearSelection();
+  else if (detail) renderViewer();
+  if (reSearch && $('deepChk').checked) deepSearch(); else renderList();
+}
+
+$('subSeg').querySelectorAll('button').forEach(b => {
+  b.onclick = () => {
+    subMode = b.dataset.v;
+    store.set('ai_exporter_sub_mode', subMode);
+    onModeChange(true);
+  };
+});
+$('unSeg').querySelectorAll('button').forEach(b => {
+  b.onclick = () => {
+    unMode = b.dataset.v;
+    store.set('ai_exporter_un_mode', unMode);
+    onModeChange(false);
+  };
+});
+syncSegs();
+
+document.querySelectorAll('#appTabs .tab').forEach(b => {
+  b.onclick = () => {
+    activeApp = b.dataset.app;
+    document.querySelectorAll('#appTabs .tab').forEach(x => x.classList.toggle('active', x === b));
+    renderList();
+  };
+});
+
+let typing = 0;
+$('searchInput').oninput = () => {
+  clearTimeout(typing); cancelSearch();
+  if ($('deepChk').checked && status !== 'scanning') { status = 'searching'; renderCount(); }
+  typing = setTimeout(deepSearch, $('deepChk').checked ? 450 : 120);
+};
+$('deepChk').onchange = deepSearch;
+$('daysSel').onchange = renderList;
+$('allChk').onchange = () => { const on = $('allChk').checked; view.items.forEach(i => { if (on) ticked.add(i.id); else ticked.delete(i.id); }); renderList(); };
+$('toolsChk').onchange = () => { if (selectedId) select(selectedId); };
+$('refreshBtn').onclick = loadIndex;
+
+async function act(action, format) {
+  if (busy) return;
+  const batch = action === 'export-zip', copy = action === 'copy';
+  const request = { format, tools: $('toolsChk').checked, fm: $('fmChk').checked };
+  if (batch) request.ids = (ticked.size ? [...ticked] : view.items.map(it => it.id)).filter(id => visible(byId.get(id)));
+  else request.id = selectedId;
+  busy = true; renderCount(); setExport(false);
+  $('actionStatus').textContent = tr(copy ? 'copying' : 'saving');
+  try {
+    const data = await api(action, request);
+    $('actionStatus').textContent = copy ? tr('copied') : data.cancelled ? tr('cancelled') : tr('saved', data.path);
+    if (copy) {
+      $('copyBtn').textContent = tr('copied');
+      setTimeout(() => { $('copyBtn').textContent = tr('copy_md'); }, 1500);
+    }
+  } catch (err) {
+    $('actionStatus').textContent = tr('failed') + ' · ' + err.message;
+  } finally {
+    busy = false; renderCount(); setExport(!!detail?.messages.length);
+  }
+}
+$('copyBtn').onclick = () => act('copy', 'md');
+$('zipBtn').onclick = () => act('export-zip', $('zipFmt').value);
+for (const b of document.querySelectorAll('.dl')) {
+  b.onclick = () => act('export', b.dataset.fmt);
+  hint(b, 'h_' + b.dataset.fmt);
+}
+for (const [id, key] of Object.entries({
+  copyBtn: 'h_copy', zipBtn: 'h_zip', zipFmt: 'zip_fmt', toolsLbl: 'h_tools', fmLbl: 'h_fm',
+  refreshBtn: 'h_refresh', langBtn: 'lang_switch', themeBtn: 'theme_switch', daysSel: 'days_label',
+  searchInput: 'search_ph', deepLbl: 'deep_tip', subLbl: 'sub_tip', unLbl: 'un_tip'
+})) hint($(id), key);
+for (const option of $('zipFmt').options) hint(option, 'h_' + option.value);
+for (const b of document.querySelectorAll('#appTabs button')) hint(b, 'h_app');
+for (const a of document.querySelectorAll('header a, footer a')) hint(a, 'h_browser');
+hint($('allChk').parentElement, 'h_all');
+document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('searchInput').focus(); } });
+
+applyLang(); loadIndex();
+</script>
+</body>
+</html>

@@ -3,7 +3,8 @@
 ![Privacy: 100% Local](https://img.shields.io/badge/privacy-100%25%20local-2ea44f)
 ![Data Collection: None](https://img.shields.io/badge/data%20collection-none-blue)
 ![Firefox 140+](https://img.shields.io/badge/firefox-140%2B-FF7139)
-![Python Stdlib](https://img.shields.io/badge/windows%20app-python%20stdlib-3776AB)
+![Native Windows .exe](https://img.shields.io/badge/windows%20app-native%20rust%20.exe-E06C3E)
+![Python Stdlib](https://img.shields.io/badge/legacy%20app-python%20stdlib-3776AB)
 ![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
 Export and back up your AI conversations — **both from the browser** (ChatGPT, Claude, Gemini, Grok & Perplexity) **and from local Windows coding agents** (Claude Code, Antigravity & Codex) — 100% locally with zero tracking and zero dependencies.
@@ -25,7 +26,28 @@ Supports **ChatGPT**, **Claude**, **Gemini**, **Grok** (`grok.com` & `x.com/i/gr
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on…** and select `firefox-extension/manifest.json`.
 
-## 2. Local Windows Exporter (`local-windows/`)
+## 2. Native Windows App (`local-windows-rust/`) — Recommended
+
+Standalone single-file **Rust + WebView2** Windows desktop app (**zero Python, zero local HTTP server, zero open TCP ports, zero telemetry**). Strictly read-only access to:
+
+- **Claude Code** (`%USERPROFILE%\.claude\projects`)
+- **Antigravity**, app and CLI (`%USERPROFILE%\.gemini\antigravity` and `antigravity-cli`)
+- **Codex** (`%USERPROFILE%\.codex\sessions`)
+
+### Highlights
+- **Direct download:** [Download `SaudaLabs-AI-Exporter.exe`](https://github.com/saudalabs/ai-chat-exporter/raw/master/local-windows-rust/ENTREGAS/SaudaLabs-AI-Exporter.exe) (uses built-in Windows WebView2).
+- **Modern UI + Brand Colors:** custom embedded app icon, light & dark modes, color-coded badges (**Claude** orange, **Antigravity** blue, **Codex** deep charcoal), and a **draggable sidebar splitter** saved across sessions.
+- **Full readable titles:** hover any conversation in the sidebar for the complete title, and read the untruncated title in the conversation header. Cleanly parses Codex image attachments as clickable-path chips instead of raw `<image>` tags.
+- **Separated search & 3-state filters:** *"Search inside messages"* sits inside the search bar, while **Subagents** and **No AI reply** each support **Hide / Include / Only** filters with tooltips explaining what they show.
+- **Exports & CLI:** Markdown (`.md`, optional Obsidian YAML frontmatter), standalone printable `.html` (`Ctrl+P` to PDF), `.json`, `.txt`, bulk `.zip`, and headless CLI:
+  ```powershell
+  .\SaudaLabs-AI-Exporter.exe --list
+  .\SaudaLabs-AI-Exporter.exe --export-all --app all --format md --frontmatter --out exports
+  .\SaudaLabs-AI-Exporter.exe --export-all --subagents --include-tools
+  ```
+- **Build from source:** `cd local-windows-rust && cargo build --release`
+
+## 3. Legacy Python Windows Exporter (`local-windows/`)
 
 Zero-dependency Python 3 app (standard library only) that indexes and exports local transcripts from:
 
